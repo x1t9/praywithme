@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrayWithMe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="#0E7C47"/>
+            <path d="M13.5 6.5a5.5 5.5 0 1 0 4 9.2 4.4 4.4 0 1 1-4-9.2z" fill="#fff"/>
+            <polygon points="16.5,8.5 17.1,9.8 18.5,10 17.5,10.9 17.7,12.3 16.5,11.6 15.3,12.3 15.5,10.9 14.5,10 15.9,9.8" fill="#F8D46C"/>
+          </svg>
+        </span>
+      </div>
+
+      <div class="top-actions">
+        <span id="brand-countdown" class="brand-title" aria-live="polite">PrayWithMe</span>
+        <select id="emirate-select" class="emirate-select" title="Select UAE Emirate">
+          <option value="Abu Dhabi">Abu Dhabi</option>
+          <option value="Dubai">Dubai</option>
+          <option value="Sharjah">Sharjah</option>
+          <option value="Ajman">Ajman</option>
+          <option value="Umm Al Quwain">Umm Al Quwain</option>
+          <option value="Ras Al Khaimah">Ras Al Khaimah</option>
+          <option value="Fujairah">Fujairah</option>
+        </select>
+        <button id="mute-btn" class="icon-btn" title="Mute / Unmute">🔊</button>
+        <button id="sync-btn" class="icon-btn" title="Sync Prayer Times">↻</button>
+        <button id="api-settings-btn" class="icon-btn" title="API &amp; Fallback Settings">⚙</button>
+      </div>
+    </header>
+
+    <!-- Countdown Banner -->
+    <section class="countdown-card">
+      <div class="countdown-left">
+        <span id="countdown-label" class="countdown-label">Next Prayer</span>
+        <div class="next-prayer-row">
+          <strong id="next-prayer-name">--</strong>
+          <span id="next-prayer-at" class="next-prayer-at">--:--</span>
+        </div>
+      </div>
+      <div class="countdown-right">
+        <div id="countdown-timer" class="countdown-timer">--:--:--</div>
+        <button id="stop-adhan-btn" class="stop-pill" title="Stop playing Adhan">■ Stop Adhan</button>
+      </div>
+    </section>
+
+    <!-- 5 Daily Prayers Config List -->
+    <main id="prayers-list" class="prayers-list" aria-label="Daily Prayers"></main>
+
+    <!-- Status Toast -->
+    <div id="status-bar" class="status-bar" aria-live="polite"></div>
+
+    <!-- Bottom Controls & Info (i) Icon -->
+    <footer class="bottom-bar">
+      <div class="bottom-controls">
+        <label class="control-group" title="Popup notification before prayer">
+          <span id="notify-label">Notify:</span>
+          <select id="reminder-select" class="mini-select">
+            <option value="0">Off</option>
+            <option value="5">5m</option>
+            <option value="10">10m</option>
+            <option value="15">15m</option>
+            <option value="custom">Custom</option>
+          </select>
+          <input id="reminder-custom" class="mini-input hidden" type="number" min="1" max="120" value="5" />
+        </label>
+
+        <label class="autostart-label" title="Launch automatically on OS startup">
+          <input type="checkbox" id="autostart-toggle" />
+          <span id="autostart-label">Auto-start</span>
+        </label>
+      </div>
+
+      <div class="info-wrapper">
+        <button
+          id="info-btn"
+          class="info-btn"
+          aria-label="About PrayWithMe"
+          data-tooltip="A gift from x1t9 for islamic friend"
+        >i</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Info / Credits Modal -->
+  <div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="info-modal-title">About PrayWithMe</h2>
+        <button id="close-info-modal" class="close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="credit-gift" class="credit-gift">A gift for islamic firends from x1t9</p>
+        <div class="info-row">
+          <span id="data-provider-label" class="info-label">Data Provider</span>
+          <span class="info-value">
+          Credit to <strong>Federal Authority (Awqaf UAE)</strong> for providing the
+          <strong>Awqaf Prayer Timings API</strong>, United Arab Emirates.
+          </span>
+        </div>
+        <div class="info-row">
+          <span id="last-access-label" class="info-label">Last Access Time</span>
+          <span id="last-synced-text" class="info-value mono">Last accessed: Not yet synced</span>
+        </div>
+        <div class="info-row">
+          <span id="updates-label" class="info-label">Updates</span>
+          <a id="repo-link" href="#" class="repo-link">https://github.com/x1t9/praywithme</a>
+        </div>
+        <div class="info-row">
+          <span id="api-official-label" class="info-label">API Official Link</span>
+          <a id="api-official-link" href="#" class="repo-link">https://api.government.ae</a>
+        </div>
+        <div id="app-version" class="app-version">PrayWithMe v0.1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API & Global Fallback Settings Modal -->
+  <div id="api-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="api-modal-title">Settings</h2>
+        <button id="close-api-modal" class="close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">
+          <span id="language-label">Interface language</span>
+          <select id="language-select" class="text-input">
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </label>
+        <label class="field-label">
+          <span id="api-url-label">Awqaf API URL</span>
+          <input id="api-url-input" type="text" class="text-input api-default-input" placeholder="https://api.government.ae/awqaf/v1/prayer-times" />
+        </label>
+        <label class="field-label">
+          <span id="api-key-label">API Key (api.government.ae)</span>
+          <input id="api-key-input" type="password" class="text-input api-default-input" placeholder="Paste your API key here" />
+        </label>
+        <div class="field-label">
+          <span id="global-fallback-label">Global Offline Fallback (.mp3 / .wav)</span>
+          <div class="file-picker-row">
+            <span id="global-fallback-name" class="file-name">None selected</span>
+            <button id="pick-global-fallback" class="small-btn" type="button">Browse</button>
+          </div>
+        </div>
+        <div class="field-label">
+          <span id="download-audio-label">Default prayer audio</span>
+          <button id="download-default-audio" class="small-btn" type="button">Download MP3s</button>
+        </div>
+        <div class="modal-actions">
+          <button id="save-api-settings" class="primary-btn" type="button">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

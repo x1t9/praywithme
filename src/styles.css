@@ -1,0 +1,632 @@
+:root {
+  --bg: #0d1512;
+  --surface: #14211c;
+  --surface-2: #1b2c25;
+  --border: #273e34;
+  --green: #0e7c47;
+  --green-bright: #18a561;
+  --gold: #f8d46c;
+  --text: #edf5f0;
+  --muted: #93aba0;
+  --danger: #d9534f;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 420px;
+  height: 580px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 12px;
+  user-select: none;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 10px 12px 8px;
+  gap: 8px;
+}
+
+/* Top Bar */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.brand-title {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.emirate-select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.icon-btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.icon-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--green-bright);
+}
+
+.icon-btn.muted {
+  color: var(--danger);
+  border-color: rgba(217, 83, 79, 0.5);
+}
+
+/* Countdown Card */
+.countdown-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #0e7c47 0%, #0b4f30 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+}
+
+.countdown-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.next-prayer-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.next-prayer-row strong {
+  font-size: 16px;
+  color: #fff;
+}
+
+.next-prayer-at {
+  font-size: 12px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.countdown-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.countdown-timer {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.stop-pill {
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.stop-pill:hover {
+  background: rgba(217, 83, 79, 0.85);
+  border-color: transparent;
+}
+
+/* Prayers List */
+.prayers-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.prayers-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.prayers-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.prayer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prayer-card.is-next {
+  border-color: var(--green-bright);
+  box-shadow: inset 2px 0 0 var(--green-bright);
+}
+
+.prayer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.prayer-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.prayer-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  min-width: 54px;
+}
+
+.prayer-time {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.prayer-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.source-select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 10.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.mini-action-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.mini-action-btn:hover {
+  border-color: var(--green-bright);
+  color: var(--green-bright);
+}
+
+.prayer-bottom {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.yt-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  outline: none;
+}
+
+.yt-input:focus {
+  border-color: var(--green-bright);
+}
+
+.small-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.small-btn:hover {
+  border-color: var(--green-bright);
+}
+
+.file-chip {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10.5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+
+/* Status Bar */
+.status-bar {
+  font-size: 10.5px;
+  color: var(--muted);
+  min-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom Bar */
+.bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.bottom-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mini-select, .mini-input {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 11px;
+  outline: none;
+}
+
+.mini-input {
+  width: 44px;
+}
+
+.autostart-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* Info (i) Button & Exact Hover Tooltip */
+.info-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.info-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.info-btn:hover {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green-bright);
+}
+
+.info-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 26px;
+  right: 0;
+  background: #08100d;
+  color: var(--text);
+  border: 1px solid var(--green-bright);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-family: "Segoe UI", sans-serif;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 20;
+}
+
+.info-btn:hover::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 8, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.modal-card {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.close-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.close-btn:hover {
+  color: var(--text);
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.credit-gift {
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.info-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.info-value {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mono {
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+
+.repo-link {
+  color: var(--green-bright);
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.repo-link:hover {
+  text-decoration: underline;
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.text-input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.text-input:focus {
+  border-color: var(--green-bright);
+}
+
+.api-default-input {
+  color: #a4b2ac;
+  background: #101a16;
+}
+
+.api-default-input:focus {
+  color: var(--text);
+}
+
+.file-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: var(--text);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.primary-btn {
+  background: var(--green);
+  color: #fff;
+  border: 1px solid var(--green-bright);
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn:hover {
+  background: var(--green-bright);
+}
+
+.app-version {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: end;
+}
+
+[dir="rtl"] .top-bar,
+[dir="rtl"] .prayer-top,
+[dir="rtl"] .prayer-bottom,
+[dir="rtl"] .bottom-bar,
+[dir="rtl"] .file-picker-row {
+  direction: rtl;
+}
+
+[dir="rtl"] .countdown-right {
+  align-items: flex-start;
+}
+
+[dir="rtl"] .prayers-list {
+  padding-right: 0;
+  padding-left: 2px;
+}
+
+[dir="rtl"] .prayer-card.is-next {
+  box-shadow: inset -2px 0 0 var(--green-bright);
+}
+
+[dir="rtl"] .status-bar,
+[dir="rtl"] .yt-input,
+[dir="rtl"] .text-input,
+[dir="rtl"] .file-chip,
+[dir="rtl"] .file-name {
+  text-align: right;
+}
+
+.hidden {
+  display: none !important;
+}
