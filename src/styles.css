@@ -19,8 +19,8 @@
 }
 
 html, body {
-  width: 420px;
-  height: 580px;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -33,6 +33,9 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
   padding: 10px 12px 8px;
   gap: 8px;
 }
@@ -56,6 +59,23 @@ html, body {
   align-items: center;
 }
 
+.quran-launch-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.quran-launch-btn:hover {
+  background: transparent;
+  filter: brightness(1.1);
+}
+
 .brand-title {
   max-width: 150px;
   overflow: hidden;
@@ -72,7 +92,27 @@ html, body {
   gap: 4px;
 }
 
+.country-flag-btn {
+  flex: 0 0 26px;
+  padding: 0;
+}
+
+.country-flag-image {
+  width: 20px;
+  height: 14px;
+  object-fit: cover;
+  border-radius: 1px;
+}
+
+.country-flag-fallback {
+  font-size: 15px;
+  line-height: 1;
+}
+
 .emirate-select {
+  width: 150px;
+  min-width: 120px;
+  max-width: 30vw;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -175,12 +215,25 @@ html, body {
 
 /* Prayers List */
 .prayers-list {
-  flex: 1;
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
   overflow-y: auto;
   padding-right: 2px;
+}
+
+.prayers-list::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url("quran.png") center / min(80%, 280px) auto no-repeat;
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 .prayers-list::-webkit-scrollbar {
@@ -193,7 +246,10 @@ html, body {
 }
 
 .prayer-card {
+  position: relative;
+  z-index: 1;
   background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 8px;
@@ -341,7 +397,7 @@ html, body {
 .bottom-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
 }
 
 .control-group {
@@ -364,6 +420,30 @@ html, body {
 
 .mini-input {
   width: 44px;
+}
+
+.output-select {
+  width: 92px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.output-control {
+  gap: 4px;
+}
+
+.output-icon {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.output-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 }
 
 .autostart-label {
@@ -453,6 +533,45 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.country-modal-card {
+  max-height: 470px;
+}
+
+.country-list-status {
+  min-height: 14px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.country-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 330px;
+  overflow-y: auto;
+}
+
+.country-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.country-option:hover,
+.country-option[aria-selected="true"] {
+  border-color: var(--green-bright);
+  background: var(--green);
 }
 
 .modal-header {
@@ -596,6 +715,529 @@ html, body {
   color: var(--muted);
   font-size: 10px;
   text-align: end;
+}
+
+.radio-modal-backdrop {
+  padding: 14px;
+}
+
+.radio-modal-card {
+  width: 100%;
+  max-width: 1320px;
+  height: 100%;
+  max-height: 920px;
+  margin: auto;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.radio-modal-header,
+.radio-modal-actions,
+.radio-provider-row,
+.radio-library-header,
+.radio-schedule-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.radio-modal-header {
+  justify-content: space-between;
+  flex: 0 0 auto;
+}
+
+.radio-modal-header h2 {
+  font-size: 16px;
+}
+
+.radio-repo-link {
+  margin-right: 10px;
+  color: var(--green-bright);
+  text-decoration: none;
+  font-size: 10px;
+}
+
+.radio-repo-link:hover {
+  text-decoration: underline;
+}
+
+.radio-repo-updated {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.radio-repo-updated strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.radio-modal-actions {
+  gap: 7px;
+}
+
+.radio-provider-row {
+  min-height: 34px;
+  flex: 0 0 auto;
+}
+
+.radio-provider-label {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.radio-provider-select,
+.radio-week-start-day,
+.radio-search {
+  min-width: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.radio-provider-select {
+  width: 260px;
+}
+
+.radio-week-start-day {
+  width: 126px;
+}
+
+.radio-provider-select:focus,
+.radio-week-start-day:focus,
+.radio-search:focus {
+  border-color: var(--green-bright);
+}
+
+.radio-source-status {
+  min-width: 0;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-workspace {
+  display: grid;
+  grid-template-columns: minmax(230px, 285px) minmax(0, 1fr);
+  gap: 11px;
+  flex: 1;
+  min-height: 0;
+}
+
+.radio-library,
+.radio-schedule {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.radio-library {
+  padding: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.radio-library-header {
+  justify-content: space-between;
+  flex: 0 0 auto;
+  margin-bottom: 7px;
+}
+
+.radio-library-header h3,
+.radio-schedule-header h3 {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.radio-library-header h3 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.radio-search {
+  width: 145px;
+  padding: 5px 7px;
+  font-size: 10px;
+}
+
+.radio-station-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.radio-station-table-head,
+.radio-station-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 1fr) 66px minmax(72px, 0.9fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.radio-station-table-head {
+  flex: 0 0 auto;
+  padding: 6px;
+  color: var(--muted);
+  background: var(--surface-2);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.radio-station-rows {
+  min-height: 0;
+  overflow: auto;
+}
+
+.radio-station-row {
+  min-height: 29px;
+  padding: 4px 6px;
+  border-top: 1px solid rgba(39, 62, 52, 0.55);
+  cursor: grab;
+}
+
+.radio-station-row:hover {
+  background: var(--surface-2);
+}
+
+.radio-station-row:active {
+  cursor: grabbing;
+}
+
+.radio-station-name,
+.radio-station-id,
+.radio-station-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-station-name {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.radio-station-id,
+.radio-station-detail {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.radio-drag-hint {
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.radio-schedule-header {
+  justify-content: space-between;
+  min-height: 30px;
+  flex: 0 0 auto;
+}
+
+.radio-schedule-header span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-week-board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(118px, 1fr));
+  align-items: start;
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 2px;
+}
+
+.radio-day-column {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 100%;
+  padding: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.radio-day-column.is-drop-target {
+  background: #10251b;
+  border-color: var(--green-bright);
+}
+
+.radio-day-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.radio-day-header strong {
+  font-size: 11px;
+}
+
+.radio-day-header > span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.radio-day-header .radio-today-label {
+  color: var(--green-bright);
+  font-size: 8px;
+}
+
+.radio-schedule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--green-bright);
+  border-radius: 6px;
+  cursor: grab;
+}
+
+.radio-schedule-card.is-disabled {
+  opacity: 0.55;
+}
+
+.radio-schedule-name,
+.radio-schedule-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-schedule-name {
+  font-size: 10px;
+}
+
+.radio-schedule-detail {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.radio-schedule-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.radio-schedule-controls input[type="checkbox"] {
+  margin: 0 1px;
+  accent-color: var(--green-bright);
+}
+
+.radio-schedule-controls input[type="time"] {
+  min-width: 0;
+  flex: 1;
+  padding: 3px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 9px;
+}
+
+.radio-card-action {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.radio-card-action:hover {
+  color: var(--text);
+  border-color: var(--green-bright);
+}
+
+.radio-card-remove:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.radio-day-empty {
+  padding: 10px 2px;
+  color: #60766b;
+  font-size: 9px;
+  text-align: center;
+}
+
+.quran-modal-backdrop {
+  padding: 12px;
+}
+
+.quran-modal-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.quran-modal-header,
+.quran-refresh-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quran-modal-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quran-modal-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  object-fit: contain;
+}
+
+.quran-modal-header h2 {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.quran-source-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.quran-source-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quran-meta-label {
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.quran-cache-location {
+  overflow-wrap: anywhere;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+}
+
+.quran-last-fetched {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.quran-master-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.quran-master-toggle input {
+  accent-color: var(--green-bright);
+}
+
+.quran-mode-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 270px;
+  overflow: auto;
+}
+
+.quran-prayer-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.quran-prayer-name {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.quran-prayer-row input,
+.quran-prayer-row select {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.quran-pattern-note {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .radio-workspace {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 640px) {
+  .radio-modal-backdrop {
+    padding: 6px;
+  }
+
+  .radio-modal-card {
+    padding: 9px;
+    gap: 6px;
+  }
 }
 
 [dir="rtl"] .top-bar,

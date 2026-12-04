@@ -27,6 +27,7 @@ pub async fn sync_prayers(app: &AppHandle) -> Result<PrayerCache, String> {
 
     let cache = PrayerCache {
         emirate: settings.emirate.clone(),
+        country_code: settings.quran_country_code.clone(),
         last_synced_at: Some(now_str),
         days,
     };

@@ -11,18 +11,18 @@
     <!-- Top Header -->
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18">
-            <rect x="1" y="1" width="22" height="22" rx="6" fill="#0E7C47"/>
-            <path d="M13.5 6.5a5.5 5.5 0 1 0 4 9.2 4.4 4.4 0 1 1-4-9.2z" fill="#fff"/>
-            <polygon points="16.5,8.5 17.1,9.8 18.5,10 17.5,10.9 17.7,12.3 16.5,11.6 15.3,12.3 15.5,10.9 14.5,10 15.9,9.8" fill="#F8D46C"/>
-          </svg>
-        </span>
+        <button id="quran-btn" class="quran-launch-btn" type="button" title="Quran playback settings" aria-label="Quran playback settings">
+          <img src="quran.png" width="22" height="22" alt="" aria-hidden="true" />
+        </button>
+        <span class="brand-title">PrayWithMe</span>
       </div>
 
       <div class="top-actions">
-        <span id="brand-countdown" class="brand-title" aria-live="polite">PrayWithMe</span>
-        <select id="emirate-select" class="emirate-select" title="Select UAE Emirate">
+        <button id="country-picker-btn" class="country-flag-btn icon-btn" type="button" title="Select country" aria-label="Select country">
+          <img id="country-flag-image" class="country-flag-image" src="https://flagcdn.com/w40/ae.png" alt="" />
+          <span id="country-flag-fallback" class="country-flag-fallback hidden" aria-hidden="true">🇦🇪</span>
+        </button>
+        <select id="emirate-select" class="emirate-select" title="Select area">
           <option value="Abu Dhabi">Abu Dhabi</option>
           <option value="Dubai">Dubai</option>
           <option value="Sharjah">Sharjah</option>
@@ -31,7 +31,7 @@
           <option value="Ras Al Khaimah">Ras Al Khaimah</option>
           <option value="Fujairah">Fujairah</option>
         </select>
-        <button id="mute-btn" class="icon-btn" title="Mute / Unmute">🔊</button>
+        <button id="radio-btn" class="icon-btn" title="Radio schedule" aria-label="Radio schedule">📻</button>
         <button id="sync-btn" class="icon-btn" title="Sync Prayer Times">↻</button>
         <button id="api-settings-btn" class="icon-btn" title="API &amp; Fallback Settings">⚙</button>
       </div>
@@ -73,9 +73,23 @@
           <input id="reminder-custom" class="mini-input hidden" type="number" min="1" max="120" value="5" />
         </label>
 
+        <button id="mute-btn" class="icon-btn" title="Mute / Unmute">🔊</button>
+
         <label class="autostart-label" title="Launch automatically on OS startup">
           <input type="checkbox" id="autostart-toggle" />
           <span id="autostart-label">Auto-start</span>
+        </label>
+
+        <label class="control-group output-control" title="Audio output device">
+          <span class="output-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15">
+              <path d="M4 10v4h4l5 4V6l-5 4H4z" />
+              <path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a9 9 0 0 1 0 11" />
+            </svg>
+          </span>
+          <select id="output-device-select" class="mini-select output-select" aria-label="Audio output device">
+            <option value="">System default</option>
+          </select>
         </label>
       </div>
 
@@ -98,13 +112,17 @@
         <button id="close-info-modal" class="close-btn" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p id="credit-gift" class="credit-gift">A gift for islamic firends from x1t9</p>
+        <p id="credit-gift" class="credit-gift">A Gift for the Islamic Brotherhood by x1t9</p>
         <div class="info-row">
           <span id="data-provider-label" class="info-label">Data Provider</span>
           <span class="info-value">
           Credit to <strong>Federal Authority (Awqaf UAE)</strong> for providing the
           <strong>Awqaf Prayer Timings API</strong>, United Arab Emirates.
           </span>
+        </div>
+        <div class="info-row">
+          <span id="aladhan-reference-label" class="info-label">Prayer Time Reference</span>
+          <a id="aladhan-link" href="#" class="repo-link">https://aladhan.com</a>
         </div>
         <div class="info-row">
           <span id="last-access-label" class="info-label">Last Access Time</span>
@@ -118,7 +136,7 @@
           <span id="api-official-label" class="info-label">API Official Link</span>
           <a id="api-official-link" href="#" class="repo-link">https://api.government.ae</a>
         </div>
-        <div id="app-version" class="app-version">PrayWithMe v0.1</div>
+        <div id="app-version" class="app-version">PrayWithMe v0.2</div>
       </div>
     </div>
   </div>
@@ -139,10 +157,18 @@
           </select>
         </label>
         <label class="field-label">
-          <span id="api-url-label">Awqaf API URL</span>
-          <input id="api-url-input" type="text" class="text-input api-default-input" placeholder="https://api.government.ae/awqaf/v1/prayer-times" />
+          <span id="api-url-label">API Provider</span>
+          <select id="api-provider-select" class="text-input api-default-input">
+            <option value="awqaf">Awqaf API (By UAE)</option>
+            <option value="aladhan">Aladhan (https://aladhan.com)</option>
+            <option value="custom">Custom</option>
+          </select>
         </label>
-        <label class="field-label">
+        <label id="api-custom-url-field" class="field-label hidden">
+          <span id="api-custom-url-label">Custom API URL</span>
+          <input id="api-custom-url-input" type="url" class="text-input api-default-input" placeholder="https://example.com/prayer-times" />
+        </label>
+        <label id="api-key-field" class="field-label">
           <span id="api-key-label">API Key (api.government.ae)</span>
           <input id="api-key-input" type="password" class="text-input api-default-input" placeholder="Paste your API key here" />
         </label>
@@ -162,6 +188,114 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div id="country-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="country-modal-title">
+    <div class="modal-card country-modal-card">
+      <div class="modal-header">
+        <h2 id="country-modal-title">Select country</h2>
+        <button id="close-country-modal" class="close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <input id="country-search" class="text-input" type="search" autocomplete="off" placeholder="Search countries..." aria-label="Search countries" />
+      <p id="country-list-status" class="country-list-status" aria-live="polite"></p>
+      <div id="country-list" class="country-list" role="listbox" aria-label="Countries"></div>
+    </div>
+  </div>
+
+  <!-- Quran Playback Settings Modal -->
+  <div id="quran-modal" class="modal-backdrop quran-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quran-modal-title">
+    <section class="quran-modal-card">
+      <header class="quran-modal-header">
+        <div class="quran-modal-brand">
+          <img class="quran-modal-icon" src="./quran.png" alt="" />
+          <div>
+            <h2 id="quran-modal-title">Quran playback</h2>
+            <a id="quran-source-link" class="repo-link" href="#">Quran audio source</a>
+          </div>
+        </div>
+        <button id="close-quran-modal" class="close-btn" type="button" aria-label="Close">✕</button>
+      </header>
+
+      <div class="quran-source-panel">
+        <div class="quran-source-field">
+          <span id="quran-cache-label" class="quran-meta-label">Cached audio folder</span>
+          <span id="quran-cache-location" class="quran-cache-location">Loading…</span>
+        </div>
+        <div class="quran-refresh-row">
+          <span id="quran-last-fetched" class="quran-last-fetched">Last fetched: Not yet</span>
+          <button id="quran-refresh-btn" class="small-btn" type="button">Refresh source</button>
+        </div>
+      </div>
+      <p id="quran-source-status" class="quran-pattern-note" aria-live="polite"></p>
+
+      <label class="quran-master-toggle">
+        <input id="quran-enabled-toggle" type="checkbox" />
+        <span id="quran-enabled-label">Play Quran automatically after Adhan</span>
+      </label>
+      <p id="quran-local-warning" class="quran-pattern-note hidden">Automatic Quran playback requires Offline Play for the Adhan.</p>
+
+      <label class="field-label quran-mode-label">
+        <span>Quran playback pattern</span>
+        <select id="quran-mode-select" class="text-input">
+          <option value="standard1">Standard 1</option>
+          <option value="standard2">Standard 2</option>
+          <option value="time_based">Time-based</option>
+          <option value="surah_based">Surah-based</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+
+      <div id="quran-mode-settings" class="quran-mode-settings"></div>
+    </section>
+  </div>
+
+  <div id="radio-modal" class="modal-backdrop radio-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="radio-modal-title">
+    <section class="radio-modal-card">
+      <header class="radio-modal-header">
+        <div>
+          <h2 id="radio-modal-title">Radio schedule</h2>
+          <a id="radio-repo-link" class="radio-repo-link" href="#">junguler/m3u-radio-music-playlists</a>
+          <span class="radio-repo-updated">Last updated <strong id="radio-repo-updated">—</strong></span>
+        </div>
+        <div class="radio-modal-actions">
+          <button id="radio-stop-btn" class="small-btn" type="button" title="Stop radio playback">■ Stop radio</button>
+          <button id="radio-refresh-btn" class="icon-btn" type="button" title="Refresh providers and playlists" aria-label="Refresh radio providers">↻</button>
+          <button id="close-radio-modal" class="close-btn" type="button" aria-label="Close">✕</button>
+        </div>
+      </header>
+
+      <div class="radio-provider-row">
+        <label class="radio-provider-label" for="radio-provider-select">Radio provider</label>
+        <select id="radio-provider-select" class="radio-provider-select" aria-label="Select radio provider"></select>
+        <label class="radio-provider-label" for="radio-week-start-day">Week starts</label>
+        <select id="radio-week-start-day" class="radio-week-start-day" aria-label="First day of schedule"></select>
+        <span id="radio-source-status" class="radio-source-status" aria-live="polite">Choose a provider to load stations.</span>
+      </div>
+
+      <div class="radio-workspace">
+        <aside class="radio-library">
+          <div class="radio-library-header">
+            <h3>Provider stations <span id="radio-station-count">0</span></h3>
+            <input id="radio-station-search" class="radio-search" type="search" placeholder="Search stations…" aria-label="Search stations" />
+          </div>
+          <div class="radio-station-table">
+            <div class="radio-station-table-head">
+              <span>Channel</span><span>ID</span><span>Genre / medium</span>
+            </div>
+            <div id="radio-station-rows" class="radio-station-rows"></div>
+          </div>
+          <p class="radio-drag-hint">Drag a channel onto a day to schedule it.</p>
+        </aside>
+
+        <section class="radio-schedule">
+          <div class="radio-schedule-header">
+            <h3>7-day schedule</h3>
+            <span id="radio-schedule-status" aria-live="polite">Drop stations into a day to create time slots.</span>
+          </div>
+          <div id="radio-week-board" class="radio-week-board" aria-label="Seven day radio schedule"></div>
+        </section>
+      </div>
+    </section>
   </div>
 
   <script src="main.js"></script>

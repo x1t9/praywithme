@@ -1,9 +1,35 @@
-use crate::storage::{AppSettings, DayPrayerTimes};
+use crate::storage::{AppSettings, DayPrayerTimes, PrayerApiProvider, DEFAULT_AWQAF_API_URL};
 use chrono::{Duration as ChronoDuration, Local, NaiveDate};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::net::SocketAddr;
 use std::time::Duration;
 use tokio::net::TcpStream;
+
+#[derive(Debug, Serialize)]
+pub struct LocationOption {
+    pub value: String,
+    pub label: String,
+}
+
+#[derive(Deserialize)]
+struct CountriesNowResponse {
+    #[serde(default)]
+    error: bool,
+    msg: Option<String>,
+    data: Option<CountriesNowData>,
+}
+
+#[derive(Deserialize)]
+struct CountriesNowData {
+    capital: Option<String>,
+    states: Option<Vec<CountriesNowState>>,
+}
+
+#[derive(Deserialize)]
+struct CountriesNowState {
+    name: String,
+}
 
 /// Fast connectivity check using short TCP handshake timeouts.
 pub async fn check_internet() -> bool {
@@ -23,12 +49,71 @@ pub async fn check_internet() -> bool {
     false
 }
 
-/// Fetch a 7-day rolling schedule of UAE prayer times.
-///
-/// Primary: UAE Federal Authority (Awqaf UAE) API via `api.government.ae`
-/// using `settings.api_url` and `settings.api_key`.
-/// Fallback: If `api_key` is not yet configured, falls back to Aladhan UAE
-/// (method 16 - Dubai/Awqaf) so the app works immediately out of the box.
+pub async fn fetch_country_areas(country: &str) -> Result<Vec<LocationOption>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("Location lookup client error: {e}"))?;
+
+    let (states_data, capital_data) = tokio::try_join!(
+        fetch_countriesnow_data(&client, "states", country),
+        fetch_countriesnow_data(&client, "capital", country),
+    )?;
+    let mut options = Vec::new();
+    if let Some(capital) = capital_data.capital.map(|value| value.trim().to_string()) {
+        if !capital.is_empty() {
+            options.push(LocationOption {
+                label: format!("{capital} (Capital)"),
+                value: capital,
+            });
+        }
+    }
+
+    for state in states_data.states.unwrap_or_default() {
+        let name = state.name.trim();
+        if !name.is_empty() && !options.iter().any(|option| option.value == name) {
+            options.push(LocationOption {
+                value: name.to_string(),
+                label: name.to_string(),
+            });
+        }
+    }
+
+    if options.is_empty() {
+        return Err(format!("No areas were found for {country}."));
+    }
+    Ok(options)
+}
+
+async fn fetch_countriesnow_data(
+    client: &reqwest::Client,
+    endpoint: &str,
+    country: &str,
+) -> Result<CountriesNowData, String> {
+    let response = client
+        .post(format!(
+            "https://countriesnow.space/api/v0.1/countries/{endpoint}"
+        ))
+        .json(&serde_json::json!({ "country": country }))
+        .send()
+        .await
+        .map_err(|e| format!("Location lookup request failed: {e}"))?;
+    let status = response.status();
+    let result: CountriesNowResponse = response
+        .json()
+        .await
+        .map_err(|e| format!("Failed to parse location lookup response: {e}"))?;
+    if !status.is_success() || result.error {
+        return Err(result
+            .msg
+            .unwrap_or_else(|| format!("Location lookup returned HTTP {status}.")));
+    }
+    result
+        .data
+        .ok_or_else(|| "Location lookup returned no data.".to_string())
+}
+
+/// Fetch a 7-day schedule using the provider selected for the country.
 pub async fn fetch_7day_schedule(settings: &AppSettings) -> Result<Vec<DayPrayerTimes>, String> {
     if !check_internet().await {
         return Err("No internet connection available".to_string());
@@ -39,27 +124,43 @@ pub async fn fetch_7day_schedule(settings: &AppSettings) -> Result<Vec<DayPrayer
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
-    if !settings.api_key.trim().is_empty() && !settings.api_url.trim().is_empty() {
-        return fetch_from_awqaf(&client, settings).await;
+    match effective_api_provider(settings) {
+        PrayerApiProvider::Awqaf => {
+            fetch_from_api_endpoint(&client, settings, DEFAULT_AWQAF_API_URL, "Awqaf").await
+        }
+        PrayerApiProvider::Custom => {
+            if settings.api_url.trim().is_empty() {
+                return Err("Enter a custom API URL or select another provider.".to_string());
+            }
+            fetch_from_api_endpoint(&client, settings, &settings.api_url, "Custom").await
+        }
+        PrayerApiProvider::Aladhan => {
+            fetch_aladhan_schedule(&client, &settings.emirate, &settings.quran_country_code).await
+        }
     }
-
-    fetch_aladhan_uae_fallback(&client, &settings.emirate).await
 }
 
-async fn fetch_from_awqaf(
+fn effective_api_provider(settings: &AppSettings) -> PrayerApiProvider {
+    if settings.api_provider == PrayerApiProvider::Custom {
+        PrayerApiProvider::Custom
+    } else if settings.quran_country_code == "AE" && !settings.api_key.trim().is_empty() {
+        PrayerApiProvider::Awqaf
+    } else {
+        PrayerApiProvider::Aladhan
+    }
+}
+
+async fn fetch_from_api_endpoint(
     client: &reqwest::Client,
     settings: &AppSettings,
+    endpoint: &str,
+    provider_name: &str,
 ) -> Result<Vec<DayPrayerTimes>, String> {
     let today = Local::now().date_naive();
     let end_date = today + ChronoDuration::days(6);
 
-    let resp = client
-        .get(settings.api_url.trim())
-        .header(
-            "Authorization",
-            format!("Bearer {}", settings.api_key.trim()),
-        )
-        .header("x-api-key", settings.api_key.trim())
+    let mut request = client
+        .get(endpoint.trim())
         .header("Accept", "application/json")
         .query(&[
             ("emirate", settings.emirate.as_str()),
@@ -67,19 +168,31 @@ async fn fetch_from_awqaf(
             ("from", &today.format("%Y-%m-%d").to_string()),
             ("to", &end_date.format("%Y-%m-%d").to_string()),
             ("days", "7"),
-        ])
+        ]);
+    if !settings.api_key.trim().is_empty() {
+        request = request
+            .header(
+                "Authorization",
+                format!("Bearer {}", settings.api_key.trim()),
+            )
+            .header("x-api-key", settings.api_key.trim());
+    }
+    let resp = request
         .send()
         .await
-        .map_err(|e| format!("Awqaf API request failed: {e}"))?;
+        .map_err(|e| format!("{provider_name} API request failed: {e}"))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Awqaf API returned HTTP {}", resp.status()));
+        return Err(format!(
+            "{provider_name} API returned HTTP {}",
+            resp.status()
+        ));
     }
 
     let json: Value = resp
         .json()
         .await
-        .map_err(|e| format!("Failed to parse Awqaf JSON: {e}"))?;
+        .map_err(|e| format!("Failed to parse {provider_name} JSON: {e}"))?;
 
     parse_awqaf_response(&json, today)
 }
@@ -149,47 +262,42 @@ fn parse_awqaf_response(
     Ok(days)
 }
 
-/// Fallback 7-day fetcher using UAE/Dubai calculation method (method=16) when
-/// no `api.government.ae` API key has been configured yet.
-async fn fetch_aladhan_uae_fallback(
+/// Fetch a 7-day schedule from Aladhan for the selected area and country.
+async fn fetch_aladhan_schedule(
     client: &reqwest::Client,
-    emirate: &str,
+    area: &str,
+    country_code: &str,
 ) -> Result<Vec<DayPrayerTimes>, String> {
     let today = Local::now().date_naive();
     let mut days = Vec::with_capacity(7);
+    let address = format!("{area}, {country_code}");
+    let method = if country_code == "AE" { "16" } else { "3" };
 
     for offset in 0..7 {
         let target = today + ChronoDuration::days(offset);
         let date_dd_mm_yyyy = target.format("%d-%m-%Y").to_string();
-        let url = format!("https://api.aladhan.com/v1/timingsByCity/{date_dd_mm_yyyy}");
+        let url = format!("https://api.aladhan.com/v1/timingsByAddress/{date_dd_mm_yyyy}");
 
         let resp = client
             .get(&url)
-            .query(&[
-                ("city", emirate),
-                ("country", "United Arab Emirates"),
-                ("method", "16"),
-            ])
+            .query(&[("address", address.as_str()), ("method", method)])
             .send()
             .await
-            .map_err(|e| format!("Fallback prayer API request failed: {e}"))?;
+            .map_err(|e| format!("Aladhan API request failed: {e}"))?;
 
         if !resp.status().is_success() {
-            return Err(format!(
-                "Fallback prayer API returned HTTP {}",
-                resp.status()
-            ));
+            return Err(format!("Aladhan API returned HTTP {}", resp.status()));
         }
 
         let json: Value = resp
             .json()
             .await
-            .map_err(|e| format!("Failed to parse fallback JSON: {e}"))?;
+            .map_err(|e| format!("Failed to parse Aladhan JSON: {e}"))?;
 
         let timings = json
             .get("data")
             .and_then(|d| d.get("timings"))
-            .ok_or_else(|| "Missing data.timings in fallback response".to_string())?;
+            .ok_or_else(|| "Missing data.timings in Aladhan response".to_string())?;
 
         days.push(DayPrayerTimes {
             date: target.format("%Y-%m-%d").to_string(),
@@ -202,6 +310,51 @@ async fn fetch_aladhan_uae_fallback(
     }
 
     Ok(days)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::effective_api_provider;
+    use crate::storage::{AppSettings, PrayerApiProvider};
+
+    #[test]
+    fn uses_awqaf_for_uae_when_a_key_is_configured() {
+        let mut settings = AppSettings::default();
+        settings.api_key = "configured".to_string();
+
+        assert_eq!(effective_api_provider(&settings), PrayerApiProvider::Awqaf);
+    }
+
+    #[test]
+    fn uses_aladhan_for_non_uae_countries() {
+        let mut settings = AppSettings::default();
+        settings.quran_country_code = "US".to_string();
+        settings.api_provider = PrayerApiProvider::Awqaf;
+        settings.api_key = "configured".to_string();
+
+        assert_eq!(
+            effective_api_provider(&settings),
+            PrayerApiProvider::Aladhan
+        );
+    }
+
+    #[test]
+    fn uses_aladhan_for_uae_when_no_awqaf_key_is_configured() {
+        let settings = AppSettings::default();
+
+        assert_eq!(
+            effective_api_provider(&settings),
+            PrayerApiProvider::Aladhan
+        );
+    }
+
+    #[test]
+    fn preserves_custom_api_selection_for_any_country() {
+        let mut settings = AppSettings::default();
+        settings.api_provider = PrayerApiProvider::Custom;
+
+        assert_eq!(effective_api_provider(&settings), PrayerApiProvider::Custom);
+    }
 }
 
 fn pick_str<'a>(obj: &'a Value, keys: &[&str]) -> Option<String> {

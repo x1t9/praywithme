@@ -65,10 +65,15 @@ async fn update_settings(
             .lock()
             .map_err(|_| "Settings lock poisoned")?;
         let changed = guard.emirate != new_settings.emirate
+            || guard.quran_country_code != new_settings.quran_country_code
+            || guard.api_provider != new_settings.api_provider
             || guard.api_url != new_settings.api_url
             || guard.api_key != new_settings.api_key;
         let mut next = new_settings;
         next.ensure_all_prayers();
+        if guard.output_device != next.output_device {
+            state.audio.set_output_device(next.output_device.clone())?;
+        }
         *guard = next.clone();
         (changed, next)
     };
@@ -83,6 +88,16 @@ async fn update_settings(
 
     let _ = app.emit("state-updated", ());
     get_state(state)
+}
+
+#[tauri::command]
+async fn list_country_areas(country_name: String) -> Result<Vec<api::LocationOption>, String> {
+    api::fetch_country_areas(&country_name).await
+}
+
+#[tauri::command]
+fn list_output_devices() -> Result<Vec<audio::AudioOutputDevice>, String> {
+    audio::list_output_devices()
 }
 
 #[tauri::command]
@@ -132,6 +147,20 @@ async fn download_default_audio() -> Result<String, String> {
 }
 
 #[tauri::command]
+fn get_quran_source_info(app: AppHandle) -> Result<audio::QuranSourceInfo, String> {
+    audio::quran_source_info(&app)
+}
+
+#[tauri::command]
+async fn refresh_quran_source(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<FrontendState, String> {
+    audio::refresh_quran_source(&app).await?;
+    get_state(state)
+}
+
+#[tauri::command]
 fn stop_adhan(app: AppHandle, state: State<'_, AppState>) {
     audio::stop_all_audio(&app, &state.audio);
     let _ = app.emit("state-updated", ());
@@ -159,6 +188,24 @@ fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
     app.opener()
         .open_url(&url, None::<&str>)
         .map_err(|e| format!("Failed to open URL: {e}"))
+}
+
+#[tauri::command]
+fn set_radio_window(app: AppHandle, expanded: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Main window not found".to_string())?;
+    let (width, height) = if expanded {
+        (1260.0, 860.0)
+    } else {
+        (420.0, 580.0)
+    };
+    window
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|error| format!("Failed to resize main window: {error}"))?;
+    window
+        .center()
+        .map_err(|error| format!("Failed to center main window: {error}"))
 }
 
 fn update_tray_mute_label(state: &AppState, muted: bool) {
@@ -273,11 +320,12 @@ fn main() {
             let cache = storage::load_cache(&handle);
             let muted = settings.muted;
             let auto_start = settings.auto_start;
+            let output_device = settings.output_device.clone();
 
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 cache: Mutex::new(cache),
-                audio: AudioManager::new(),
+                audio: AudioManager::new(output_device),
                 mute_menu_item: Mutex::new(None),
                 sync_lock: tokio::sync::Mutex::new(()),
             });
@@ -306,13 +354,18 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             update_settings,
+            list_country_areas,
+            list_output_devices,
             sync_now,
             pick_audio_file,
             test_play_prayer,
             download_default_audio,
+            get_quran_source_info,
+            refresh_quran_source,
             stop_adhan,
             toggle_mute,
             open_external_url,
+            set_radio_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running PrayWithMe");
