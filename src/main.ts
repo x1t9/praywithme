@@ -14,6 +14,7 @@ type QuranSelection =
   | "al_muawwidhat"
   | "as_sajdah_and_al_muawwidhat";
 type QuranPlaybackMode = "standard1" | "standard2" | "time_based" | "surah_based" | "custom";
+type QuranTranslationLanguage = "bn" | "en" | "es" | "fr" | "id" | "ru" | "tr" | "zh";
 
 interface PrayerAudioConfig {
   enabled: boolean;
@@ -83,6 +84,24 @@ interface RadioScheduleEntry {
   enabled: boolean;
 }
 
+interface RadioFadeSettings {
+  fadeOutMinutes: number;
+  fadeInMinutes: number;
+  transitionSeconds: number;
+}
+
+interface RadioVolumeRamp {
+  from: number;
+  to: number;
+  startedAt: number;
+  durationMs: number;
+}
+
+interface ScheduledPrayer {
+  key: string;
+  at: number;
+}
+
 interface GitHubContentEntry {
   name: string;
   path: string;
@@ -115,6 +134,15 @@ interface QuranSourceInfo {
   source_url: string;
   cache_directory: string;
   last_fetched_at: string | null;
+}
+
+interface QuranVerse {
+  chapterNumber: number;
+  verseNumber: number;
+  chapterName: string;
+  transliteration: string;
+  arabicText: string;
+  translation: string;
 }
 
 interface TauriGlobal {
@@ -164,9 +192,19 @@ const REPO_URL = "https://github.com/x1t9/praywithme";
 const API_OFFICIAL_URL = "https://api.government.ae";
 const ALADHAN_URL = "https://aladhan.com";
 const RADIO_REPO_URL = "https://github.com/junguler/m3u-radio-music-playlists";
+const QURAN_REPO_URL = "https://github.com/Mohamedd-Ashraf/quran-surah-reciter-audio";
+const MULTILINGUAL_QURAN_REPO_URL = "https://github.com/anisafifi/multilingual-quran";
+const MULTILINGUAL_QURAN_RAW_URL =
+  "https://raw.githubusercontent.com/anisafifi/multilingual-quran/main/quran_";
 const RADIO_API_URL = "https://api.github.com/repos/junguler/m3u-radio-music-playlists";
 const RADIO_STORAGE_KEY = "praywithme.radio.schedule.v1";
 const RADIO_WEEK_START_KEY = "praywithme.radio.week-start.v1";
+const RADIO_FADE_SETTINGS_KEY = "praywithme.radio.fade-settings.v1";
+const DEFAULT_RADIO_FADE_SETTINGS: RadioFadeSettings = {
+  fadeOutMinutes: 2,
+  fadeInMinutes: 2,
+  transitionSeconds: 10,
+};
 const RECOMMENDED_RADIO_PROVIDERS: Record<string, number> = {
   "live_365": 5,
   "radio.garden": 5,
@@ -174,6 +212,23 @@ const RECOMMENDED_RADIO_PROVIDERS: Record<string, number> = {
   "tune_in": 5,
   "zeno.fm": 5,
 };
+const QURAN_COUNTRIES_BY_LANGUAGE: Partial<Record<QuranTranslationLanguage, readonly string[]>> = {
+  bn: ["BD"],
+  es: [
+    "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "ES", "GT", "HN", "MX", "NI", "PA",
+    "PE", "PR", "PY", "SV", "UY", "VE",
+  ],
+  fr: ["BE", "BF", "BJ", "CD", "CF", "CG", "CH", "CI", "CM", "FR", "GA", "GN", "HT", "LU", "MC", "MG", "NE", "SN", "TG"],
+  id: ["ID"],
+  ru: ["BY", "KG", "KZ", "RU"],
+  tr: ["TR"],
+  zh: ["CN", "HK", "MO", "SG", "TW"],
+};
+const QURAN_LANGUAGE_BY_COUNTRY = new Map<string, QuranTranslationLanguage>(
+  Object.entries(QURAN_COUNTRIES_BY_LANGUAGE).flatMap(([language, countries]) =>
+    (countries ?? []).map((country) => [country, language as QuranTranslationLanguage]),
+  ),
+);
 const TEXT = {
   en: {
     nextPrayer: "Next Prayer",
@@ -197,6 +252,13 @@ const TEXT = {
     gift: "A Gift for the Islamic Brotherhood by x1t9",
     dataProvider: "Data Provider",
     aladhanReference: "Prayer Time Reference",
+    radioCredit: "Radio Playlist Repository",
+    quranCredit: "Quran Audio Repository",
+    quranVerseCredit: "Verse of the Day Source",
+    quranVerseTitle: "Verse of the Day",
+    quranVerseLoading: "Loading verse...",
+    quranVerseError: "Could not load the verse. Check your connection and retry.",
+    quranVerseRetry: "Retry",
     dataCredit: "Prayer times use the selected API provider. Area options are provided by CountriesNow.",
     lastAccess: "Last Access Time",
     updates: "Updates",
@@ -293,6 +355,13 @@ const TEXT = {
     gift: "هدية للأخوّة الإسلامية من x1t9",
     dataProvider: "مزود البيانات",
     aladhanReference: "مرجع مواقيت الصلاة",
+    radioCredit: "مستودع قوائم تشغيل الراديو",
+    quranCredit: "مستودع ملفات القرآن الصوتية",
+    quranVerseCredit: "مصدر آية اليوم",
+    quranVerseTitle: "آية اليوم",
+    quranVerseLoading: "جارٍ تحميل الآية...",
+    quranVerseError: "تعذّر تحميل الآية. تحقق من اتصالك وحاول مجدداً.",
+    quranVerseRetry: "إعادة المحاولة",
     dataCredit: "تستخدم مواقيت الصلاة مزود الواجهة المحدد. توفر CountriesNow خيارات المناطق.",
     lastAccess: "آخر مزامنة",
     updates: "التحديثات",
@@ -383,6 +452,10 @@ let countrySelectionRequest = 0;
 const locationOptionsByCountry = new Map<string, LocationOption[]>();
 const locationErrorsByCountry = new Map<string, string>();
 let quranSourceInfo: QuranSourceInfo | null = null;
+const quranVersesByLanguage = new Map<QuranTranslationLanguage, QuranVerse[]>();
+const quranVerseRequests = new Map<QuranTranslationLanguage, Promise<QuranVerse[]>>();
+let dailyVerseLanguage: QuranTranslationLanguage | null = null;
+let dailyVerseDate = "";
 let radioProviders: RadioProvider[] = [];
 let radioStations: RadioStation[] = [];
 let radioSchedule: Record<string, RadioScheduleEntry[]> = {};
@@ -391,6 +464,14 @@ let selectedRadioProvider = "";
 let radioAudio: HTMLAudioElement | null = null;
 let radioProviderRequest = 0;
 let lastScheduledRadioKey = "";
+let suppressedRadioScheduleKey = "";
+let radioFadeSettings: RadioFadeSettings = { ...DEFAULT_RADIO_FADE_SETTINGS };
+let radioVolume = 1;
+let radioVolumeRamp: RadioVolumeRamp | null = null;
+let radioWasDuckedByAppAudio = false;
+let radioResumeAt: number | null = null;
+let scheduledPrayerFade: ScheduledPrayer | null = null;
+let radioCheckInProgress = false;
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -443,6 +524,11 @@ function applyLanguage(): void {
   el("credit-gift").textContent = copy.gift;
   el("data-provider-label").textContent = copy.dataProvider;
   el("aladhan-reference-label").textContent = copy.aladhanReference;
+  el("radio-credit-label").textContent = copy.radioCredit;
+  el("quran-credit-label").textContent = copy.quranCredit;
+  el("quran-verse-credit-label").textContent = copy.quranVerseCredit;
+  el("quran-verse-title").textContent = copy.quranVerseTitle;
+  el("quran-verse-retry").textContent = copy.quranVerseRetry;
   el("last-access-label").textContent = copy.lastAccess;
   el("updates-label").textContent = copy.updates;
   el("api-official-label").textContent = copy.apiOfficial;
@@ -508,6 +594,183 @@ function todayIso(): string {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function quranLanguageForCountry(countryCode: string): QuranTranslationLanguage {
+  return QURAN_LANGUAGE_BY_COUNTRY.get(countryCode.toUpperCase()) ?? "en";
+}
+
+function objectRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function positiveInteger(value: unknown): number | undefined {
+  const parsed = typeof value === "number"
+    ? value
+    : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function nonEmptyString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) return value;
+  }
+  return undefined;
+}
+
+function parseQuranVerses(value: unknown, language: QuranTranslationLanguage): QuranVerse[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The Quran data file has an invalid format.");
+  }
+
+  const verses: QuranVerse[] = [];
+  for (const item of value) {
+    const chapter = objectRecord(item);
+    if (!chapter) continue;
+
+    const nestedVerses = Array.isArray(chapter.verses) ? chapter.verses : undefined;
+    const chapterId = typeof chapter.id === "string" ? /^(\d+):(\d+)$/.exec(chapter.id) : null;
+    const chapterNumber = positiveInteger(chapter.chapter_number)
+      ?? positiveInteger(chapter.id)
+      ?? (chapterId ? Number(chapterId[1]) : undefined);
+    const verseRows = nestedVerses ?? [chapter];
+
+    for (const row of verseRows) {
+      const verse = objectRecord(row);
+      if (!verse) continue;
+      const verseId = typeof verse.id === "string" ? /^(\d+):(\d+)$/.exec(verse.id) : null;
+      const resolvedChapterNumber = positiveInteger(verse.chapter_number)
+        ?? chapterNumber
+        ?? (verseId ? Number(verseId[1]) : undefined);
+      const verseNumber = positiveInteger(verse.verse_number)
+        ?? positiveInteger(verse.id)
+        ?? (verseId ? Number(verseId[2]) : undefined);
+      const arabicText = nonEmptyString(verse.text_ar, verse.text);
+      const translation = nonEmptyString(verse[`text_${language}`], verse.translation);
+      if (!resolvedChapterNumber || !verseNumber || !arabicText || !translation) continue;
+
+      const chapterName = nonEmptyString(
+        verse.chapter_name,
+        chapter.name,
+        `Surah ${resolvedChapterNumber}`,
+      ) ?? `Surah ${resolvedChapterNumber}`;
+      const transliteration = nonEmptyString(
+        verse.transliteration,
+        chapter.transliteration,
+        chapter.translation,
+        chapterName,
+      ) ?? chapterName;
+      verses.push({
+        chapterNumber: resolvedChapterNumber,
+        verseNumber,
+        chapterName,
+        transliteration,
+        arabicText,
+        translation,
+      });
+    }
+  }
+
+  if (verses.length === 0) {
+    throw new Error("The Quran data file contains no usable verses.");
+  }
+  return verses;
+}
+
+function fetchQuranVerses(language: QuranTranslationLanguage): Promise<QuranVerse[]> {
+  const cached = quranVersesByLanguage.get(language);
+  if (cached) return Promise.resolve(cached);
+  const pending = quranVerseRequests.get(language);
+  if (pending) return pending;
+
+  const request = fetch(`${MULTILINGUAL_QURAN_RAW_URL}${language}.json`)
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Quran data request failed (${response.status} ${response.statusText}).`);
+      }
+      return response.json() as Promise<unknown>;
+    })
+    .then((data) => {
+      const verses = parseQuranVerses(data, language);
+      quranVersesByLanguage.set(language, verses);
+      return verses;
+    });
+  quranVerseRequests.set(language, request);
+  void request.catch(() => {
+    if (quranVerseRequests.get(language) === request) {
+      quranVerseRequests.delete(language);
+    }
+  });
+  return request;
+}
+
+function dailyVerseIndex(date: string, language: QuranTranslationLanguage, count: number): number {
+  const hash = (value: string): number => {
+    let result = 2166136261;
+    for (let index = 0; index < value.length; index += 1) {
+      result = Math.imul(result ^ value.charCodeAt(index), 16777619);
+    }
+    return result >>> 0;
+  };
+  const [year, month, day] = date.split("-").map(Number);
+  const yesterday = new Date(year, month - 1, day - 1);
+  const yesterdayKey = [
+    yesterday.getFullYear(),
+    String(yesterday.getMonth() + 1).padStart(2, "0"),
+    String(yesterday.getDate()).padStart(2, "0"),
+  ].join("-");
+  const selected = hash(`${date}:${language}`) % count;
+  const previous = hash(`${yesterdayKey}:${language}`) % count;
+  return selected === previous ? (selected + 1) % count : selected;
+}
+
+function renderDailyVerse(): void {
+  if (!appState) return;
+  const language = quranLanguageForCountry(appState.settings.quran_country_code);
+  const date = todayIso();
+  const copy = text();
+  if (language !== dailyVerseLanguage) {
+    dailyVerseLanguage = language;
+    dailyVerseDate = "";
+  }
+
+  const verses = quranVersesByLanguage.get(language);
+  if (!verses) {
+    el("quran-verse-content").classList.add("hidden");
+    el("quran-verse-status").textContent = copy.quranVerseLoading;
+    el("quran-verse-status").classList.remove("hidden");
+    el("quran-verse-retry").classList.add("hidden");
+    void fetchQuranVerses(language)
+      .then(() => {
+        if (appState && quranLanguageForCountry(appState.settings.quran_country_code) === language) {
+          dailyVerseDate = "";
+          renderDailyVerse();
+        }
+      })
+      .catch((error: unknown) => {
+        if (!appState || quranLanguageForCountry(appState.settings.quran_country_code) !== language) return;
+        el("quran-verse-status").textContent = `${text().quranVerseError} ${String(error)}`;
+        el("quran-verse-retry").classList.remove("hidden");
+      });
+    return;
+  }
+
+  if (dailyVerseDate === date) return;
+  const verse = verses[dailyVerseIndex(date, language, verses.length)];
+  el("quran-verse-arabic").textContent = verse.arabicText;
+  const translation = el("quran-verse-translation");
+  translation.textContent = verse.translation;
+  translation.lang = language;
+  translation.dir = "ltr";
+  el("quran-verse-reference").textContent = appState.settings.language === "ar"
+    ? `سورة ${verse.chapterName} · ${verse.chapterNumber}:${verse.verseNumber}`
+    : `${verse.transliteration} · ${verse.chapterNumber}:${verse.verseNumber}`;
+  el("quran-verse-status").classList.add("hidden");
+  el("quran-verse-retry").classList.add("hidden");
+  el("quran-verse-content").classList.remove("hidden");
+  dailyVerseDate = date;
 }
 
 function getTodayTimes(): DayPrayerTimes | undefined {
@@ -1090,8 +1353,12 @@ function renderQuranSettings(): void {
         for (const patternPrayer of PRAYERS) {
           appState.settings.prayers[patternPrayer].quran_selection =
             pattern[patternPrayer];
+          appState.settings.quran_surah_patterns[patternPrayer] =
+            quranSelectionPattern(patternPrayer, pattern[patternPrayer]);
         }
         appState.settings.prayers[prayer].quran_selection = selected;
+        appState.settings.quran_surah_patterns[prayer] =
+          quranSelectionPattern(prayer, selected);
         appState.settings.quran_mode = "custom";
         void saveSettings(appState.settings);
       });
@@ -1102,61 +1369,62 @@ function renderQuranSettings(): void {
   }
 
   if (settings.quran_mode === "time_based") {
-    const note = document.createElement("p");
-    note.className = "quran-pattern-note";
-    note.textContent = text().quranTimeNote;
-    content.append(note);
-    for (const prayer of PRAYERS) {
-      const row = createQuranPrayerRow(prayer);
-      const input = document.createElement("input");
-      input.type = "number";
-      input.min = "1";
-      input.max = "120";
-      input.value = String(settings.quran_time_minutes[prayer] ?? 15);
-      input.setAttribute("aria-label", `${localizedPrayer(prayer)} duration in minutes`);
-      input.addEventListener("change", () => {
-        if (!appState) return;
-        const minutes = Math.max(1, Math.min(120, Number(input.value) || 15));
-        appState.settings.quran_time_minutes[prayer] = minutes;
-        void saveSettings(appState.settings);
-      });
-      row.append(input);
-      content.append(row);
-    }
-    return;
+    settings.quran_mode = "custom";
+    void saveSettings(settings);
   }
 
   if (settings.quran_mode === "surah_based") {
+    settings.quran_mode = "custom";
+    void saveSettings(settings);
+  }
+
+  if (settings.quran_mode === "custom") {
     const note = document.createElement("p");
     note.className = "quran-pattern-note";
-    note.textContent = text().quranSurahNote;
+    note.textContent = "Surahs: 1,2,6-9 or all. Minutes: 0 plays until all selected surahs finish.";
     content.append(note);
-    for (const prayer of PRAYERS) {
-      const row = createQuranPrayerRow(prayer);
-      const input = document.createElement("input");
-      input.type = "text";
-      input.placeholder = "1,2,6-9";
-      input.value = settings.quran_surah_patterns[prayer] ?? "";
-      input.setAttribute("aria-label", `${localizedPrayer(prayer)} surah pattern`);
-      input.addEventListener("change", () => {
-        if (!appState) return;
-        const error = validateSurahPattern(input.value);
-        if (error) {
-          setStatus(error);
-          input.focus();
-          return;
-        }
-        appState.settings.quran_surah_patterns[prayer] = input.value.trim();
-        void saveSettings(appState.settings);
-      });
-      row.append(input);
-      content.append(row);
-    }
-    return;
   }
 
   for (const prayer of PRAYERS) {
     const row = createQuranPrayerRow(prayer);
+    if (settings.quran_mode === "custom") {
+      row.classList.add("quran-custom-row");
+      const surahInput = document.createElement("input");
+      surahInput.type = "text";
+      surahInput.placeholder = "1,2,6-9 or all";
+      surahInput.value = settings.quran_surah_patterns[prayer] ?? "";
+      surahInput.setAttribute("aria-label", `${localizedPrayer(prayer)} surah pattern`);
+      surahInput.addEventListener("change", () => {
+        if (!appState) return;
+        const error = validateSurahPattern(surahInput.value);
+        if (error) {
+          setStatus(error);
+          surahInput.focus();
+          return;
+        }
+        appState.settings.quran_surah_patterns[prayer] = surahInput.value.trim();
+        void saveSettings(appState.settings);
+      });
+
+      const timeInput = document.createElement("input");
+      timeInput.className = "quran-time-input";
+      timeInput.type = "number";
+      timeInput.min = "0";
+      timeInput.max = "120";
+      timeInput.value = String(settings.quran_time_minutes[prayer] ?? 0);
+      timeInput.setAttribute("aria-label", `${localizedPrayer(prayer)} duration in minutes`);
+      timeInput.addEventListener("change", () => {
+        if (!appState) return;
+        const minutes = Math.max(0, Math.min(120, Number(timeInput.value) || 0));
+        timeInput.value = String(minutes);
+        appState.settings.quran_time_minutes[prayer] = minutes;
+        void saveSettings(appState.settings);
+      });
+      row.append(surahInput, timeInput);
+      content.append(row);
+      continue;
+    }
+
     const select = createQuranSelectionSelect(
       prayer,
       settings.prayers[prayer].quran_selection,
@@ -1198,6 +1466,7 @@ function createQuranPrayerRow(prayer: PrayerName): HTMLDivElement {
 }
 
 function validateSurahPattern(pattern: string): string | null {
+  if (pattern.trim().toLowerCase() === "all") return null;
   const entries = pattern.split(",").map((item) => item.trim()).filter(Boolean);
   if (entries.length === 0) return text().quranSurahNote;
   let count = 0;
@@ -1213,6 +1482,26 @@ function validateSurahPattern(pattern: string): string | null {
     if (count > 20) return "Choose up to 20 surahs per prayer.";
   }
   return null;
+}
+
+function quranSelectionPattern(
+  prayer: PrayerName,
+  selection: QuranSelection,
+): string {
+  switch (selection) {
+    case "yaseen": return "36";
+    case "al_waqiah": return "56";
+    case "short_surahs": return "112-114";
+    case "an_naba": return "78";
+    case "al_asr": return "103";
+    case "al_mulk": return "67";
+    case "last_two_baqarah": return "2";
+    case "as_sajdah": return "32";
+    case "al_muawwidhat": return "112-114";
+    case "as_sajdah_and_al_muawwidhat": return "32,112-114";
+    case "recommended":
+      return { Fajr: "36", Dhuhr: "112-114", Asr: "78", Maghrib: "67", Isha: "67" }[prayer];
+  }
 }
 
 async function openQuranSettings(): Promise<void> {
@@ -1292,6 +1581,7 @@ function render(): void {
 
   renderPrayers();
   renderQuranSettings();
+  renderDailyVerse();
   updateCountdown();
 }
 
@@ -1438,25 +1728,34 @@ async function loadRadioProvider(path: string): Promise<void> {
     if (!Array.isArray(entries)) {
       throw new Error(`No playlist files were returned for ${provider.name}.`);
     }
-    const playlistFile = entries.find((entry) => entry.name === "---everything-lite.m3u")
-      ?? entries.find((entry) => entry.name === "---everything-full.m3u")
-      ?? entries.filter((entry) => entry.type === "file" && entry.name.endsWith(".m3u"))
-        .sort((a, b) => a.name.localeCompare(b.name))[0];
-    if (!playlistFile) {
+    const playlistFiles = entries
+      .filter((entry) => entry.type === "file" && entry.name.toLowerCase().endsWith(".m3u"))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (playlistFiles.length === 0) {
       throw new Error(`No M3U playlists were found for ${provider.name}.`);
     }
-    const rawUrl = playlistFile.download_url
-      ?? `https://raw.githubusercontent.com/junguler/m3u-radio-music-playlists/main/${playlistFile.path
-        .split("/").map(encodeURIComponent).join("/")}`;
-    const response = await fetch(rawUrl);
-    if (!response.ok) throw new Error(`Playlist download failed (${response.status}).`);
-    const stations = parseM3U(await response.text());
+    const playlistContents = await Promise.all(playlistFiles.map(async (playlistFile) => {
+      const rawUrl = playlistFile.download_url
+        ?? `https://raw.githubusercontent.com/junguler/m3u-radio-music-playlists/main/${playlistFile.path
+          .split("/").map(encodeURIComponent).join("/")}`;
+      const response = await fetch(rawUrl);
+      if (!response.ok) {
+        throw new Error(`Playlist download failed for ${playlistFile.name} (${response.status}).`);
+      }
+      return await response.text();
+    }));
+    const seenStationUrls = new Set<string>();
+    const stations = playlistContents.flatMap(parseM3U).filter((station) => {
+      if (seenStationUrls.has(station.url)) return false;
+      seenStationUrls.add(station.url);
+      return true;
+    });
     if (requestId !== radioProviderRequest) return;
     radioStations = stations;
     renderRadioStations();
     el("radio-source-status").textContent = stations.length
-      ? `${stations.length.toLocaleString()} stations · ${provider.name} · ${radioProviders.length} providers`
-      : `No stations were found in ${playlistFile.name}.`;
+      ? `${stations.length.toLocaleString()} stations from ${playlistFiles.length} playlists · ${provider.name} · ${radioProviders.length} providers`
+      : `No stations were found in the ${playlistFiles.length} M3U playlists for ${provider.name}.`;
   } catch (error) {
     if (requestId !== radioProviderRequest) return;
     el("radio-source-status").textContent = `Could not load ${provider.name}: ${String(error)}`;
@@ -1572,7 +1871,9 @@ function radioWeekDates(): Date[] {
 function saveRadioSchedule(): void {
   try {
     localStorage.setItem(RADIO_STORAGE_KEY, JSON.stringify(radioSchedule));
+    suppressedRadioScheduleKey = "";
     el("radio-schedule-status").textContent = "Schedule saved on this device";
+    void checkRadioSchedule();
   } catch (error) {
     el("radio-schedule-status").textContent = `Could not save schedule: ${String(error)}`;
   }
@@ -1769,6 +2070,74 @@ function loadRadioSchedule(): void {
   }
 }
 
+function renderRadioFadeSettings(): void {
+  el<HTMLInputElement>("radio-fade-out-minutes").value = String(radioFadeSettings.fadeOutMinutes);
+  el<HTMLInputElement>("radio-fade-in-minutes").value = String(radioFadeSettings.fadeInMinutes);
+  el<HTMLInputElement>("radio-transition-seconds").value = String(radioFadeSettings.transitionSeconds);
+}
+
+function isWholeNumberInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function loadRadioFadeSettings(): void {
+  try {
+    const stored = localStorage.getItem(RADIO_FADE_SETTINGS_KEY);
+    if (!stored) {
+      renderRadioFadeSettings();
+      return;
+    }
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new Error("Saved radio fade settings have an invalid format.");
+    }
+    const settings = parsed as Record<string, unknown>;
+    const fadeOutMinutes = settings.fadeOutMinutes;
+    const fadeInMinutes = settings.fadeInMinutes;
+    const transitionSeconds = settings.transitionSeconds;
+    if (
+      !isWholeNumberInRange(fadeOutMinutes, 0, 120)
+      || !isWholeNumberInRange(fadeInMinutes, 0, 120)
+      || !isWholeNumberInRange(transitionSeconds, 1, 300)
+    ) {
+      throw new Error("Saved radio fade settings are outside the allowed range.");
+    }
+    radioFadeSettings = {
+      fadeOutMinutes,
+      fadeInMinutes,
+      transitionSeconds,
+    };
+  } catch (error) {
+    radioFadeSettings = { ...DEFAULT_RADIO_FADE_SETTINGS };
+    el("radio-schedule-status").textContent = `Could not load radio fade settings: ${String(error)}`;
+  }
+  renderRadioFadeSettings();
+}
+
+function saveRadioFadeSettings(): void {
+  try {
+    const fadeOutMinutes = Number(el<HTMLInputElement>("radio-fade-out-minutes").value);
+    const fadeInMinutes = Number(el<HTMLInputElement>("radio-fade-in-minutes").value);
+    const transitionSeconds = Number(el<HTMLInputElement>("radio-transition-seconds").value);
+    if (!Number.isInteger(fadeOutMinutes) || fadeOutMinutes < 0 || fadeOutMinutes > 120) {
+      throw new Error("Fade-out minutes must be a whole number from 0 to 120.");
+    }
+    if (!Number.isInteger(fadeInMinutes) || fadeInMinutes < 0 || fadeInMinutes > 120) {
+      throw new Error("Resume delay must be a whole number from 0 to 120.");
+    }
+    if (!Number.isInteger(transitionSeconds) || transitionSeconds < 1 || transitionSeconds > 300) {
+      throw new Error("Transition seconds must be a whole number from 1 to 300.");
+    }
+    radioFadeSettings = { fadeOutMinutes, fadeInMinutes, transitionSeconds };
+    localStorage.setItem(RADIO_FADE_SETTINGS_KEY, JSON.stringify(radioFadeSettings));
+    el("radio-schedule-status").textContent = "Radio fade settings saved on this device";
+    void checkRadioSchedule();
+  } catch (error) {
+    el("radio-schedule-status").textContent = `Could not save radio fade settings: ${String(error)}`;
+    renderRadioFadeSettings();
+  }
+}
+
 async function openRadio(): Promise<void> {
   try {
     await tauri.core.invoke("set_radio_window", { expanded: true });
@@ -1802,40 +2171,179 @@ function setRadioPlaybackStatus(message: string): void {
   }
 }
 
-function stopRadioPlayback(): void {
+function updateRadioVolume(now: number): void {
+  if (radioVolumeRamp) {
+    const progress = radioVolumeRamp.durationMs === 0
+      ? 1
+      : Math.min(1, Math.max(0, (now - radioVolumeRamp.startedAt) / radioVolumeRamp.durationMs));
+    radioVolume = radioVolumeRamp.from + (radioVolumeRamp.to - radioVolumeRamp.from) * progress;
+    if (progress === 1) radioVolumeRamp = null;
+  }
+  if (radioAudio) radioAudio.volume = Math.min(1, Math.max(0, radioVolume));
+}
+
+function rampRadioVolumeTo(target: number, now: number, durationSeconds: number): void {
+  updateRadioVolume(now);
+  const currentTarget = radioVolumeRamp?.to ?? radioVolume;
+  if (Math.abs(currentTarget - target) < 0.001) return;
+  const durationMs = Math.max(0, durationSeconds * 1000);
+  if (durationMs === 0) {
+    radioVolume = target;
+    radioVolumeRamp = null;
+    updateRadioVolume(now);
+    return;
+  }
+  radioVolumeRamp = { from: radioVolume, to: target, startedAt: now, durationMs };
+}
+
+function stopRadioStream(resetDucking: boolean): void {
   if (radioAudio) {
     radioAudio.pause();
     radioAudio.removeAttribute("src");
     radioAudio.load();
   }
+  if (resetDucking) {
+    radioVolume = 1;
+    radioVolumeRamp = null;
+    radioWasDuckedByAppAudio = false;
+    radioResumeAt = null;
+    scheduledPrayerFade = null;
+  }
+}
+
+function stopRadioPlayback(): void {
+  suppressedRadioScheduleKey = lastScheduledRadioKey;
+  stopRadioStream(false);
   setRadioPlaybackStatus("Radio playback stopped.");
 }
 
-function checkRadioSchedule(): void {
-  const now = new Date();
+function activeRadioScheduleEntry(now: Date): { entry: RadioScheduleEntry; key: string } | null {
   const date = localDateKey(now);
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const entry = (radioSchedule[date] ?? []).find((item) => item.enabled && item.time === time);
-  if (!entry) {
-    lastScheduledRadioKey = "";
+  const entry = (radioSchedule[date] ?? [])
+    .filter((item) => item.enabled && /^\d{2}:\d{2}$/.test(item.time) && item.time <= time)
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .pop();
+  return entry ? { entry, key: `${date}:${entry.id}` } : null;
+}
+
+function nextEnabledPrayer(now: Date): ScheduledPrayer | null {
+  if (!appState || appState.settings.muted) return null;
+  let nextPrayer: ScheduledPrayer | null = null;
+  for (const day of appState.cache.days) {
+    const date = dateFromKey(day.date);
+    if (!date) continue;
+    for (const prayer of PRAYERS) {
+      if (!appState.settings.prayers[prayer]?.enabled) continue;
+      const match = /^(\d{2}):(\d{2})$/.exec(timeForPrayer(day, prayer));
+      if (!match) continue;
+      const at = new Date(date);
+      at.setHours(Number(match[1]), Number(match[2]), 0, 0);
+      if (at.getTime() <= now.getTime()) continue;
+      if (!nextPrayer || at.getTime() < nextPrayer.at) {
+        nextPrayer = { key: `${day.date}:${prayer}`, at: at.getTime() };
+      }
+    }
+  }
+  return nextPrayer;
+}
+
+function updateRadioDucking(now: Date, appAudioActive: boolean): void {
+  const nowMs = now.getTime();
+  const transitionSeconds = radioFadeSettings.transitionSeconds;
+  if (appAudioActive) {
+    radioWasDuckedByAppAudio = true;
+    radioResumeAt = null;
+    scheduledPrayerFade = null;
+    rampRadioVolumeTo(0, nowMs, transitionSeconds);
     return;
   }
-  const key = `${date}:${time}:${entry.id}`;
-  if (lastScheduledRadioKey === key) return;
-  lastScheduledRadioKey = key;
-  if (!radioAudio) {
-    radioAudio = new Audio();
-    radioAudio.addEventListener("error", () => {
-      const details = radioAudio?.error?.message;
-      setRadioPlaybackStatus(`Radio stream failed${details ? `: ${details}` : "."}`);
-    });
+
+  if (radioWasDuckedByAppAudio) {
+    radioWasDuckedByAppAudio = false;
+    radioResumeAt = nowMs + radioFadeSettings.fadeInMinutes * 60_000;
   }
-  radioAudio.src = entry.station.url;
-  radioAudio.play().then(() => {
-    setRadioPlaybackStatus(`Playing ${entry.station.name}`);
-  }).catch((error: unknown) => {
-    setRadioPlaybackStatus(`Could not play ${entry.station.name}: ${String(error)}`);
-  });
+
+  if (scheduledPrayerFade) {
+    const resumeAfter = scheduledPrayerFade.at + radioFadeSettings.fadeInMinutes * 60_000;
+    if (nowMs < resumeAfter) {
+      rampRadioVolumeTo(0, nowMs, transitionSeconds);
+      return;
+    }
+    scheduledPrayerFade = null;
+  }
+
+  if (radioResumeAt !== null) {
+    if (nowMs < radioResumeAt) {
+      rampRadioVolumeTo(0, nowMs, transitionSeconds);
+      return;
+    }
+    radioResumeAt = null;
+    rampRadioVolumeTo(1, nowMs, transitionSeconds);
+    return;
+  }
+
+  const upcomingPrayer = nextEnabledPrayer(now);
+  if (upcomingPrayer && radioFadeSettings.fadeOutMinutes > 0) {
+    const fadeStartAt = upcomingPrayer.at - radioFadeSettings.fadeOutMinutes * 60_000;
+    if (nowMs >= fadeStartAt && nowMs < upcomingPrayer.at) {
+      scheduledPrayerFade = upcomingPrayer;
+      const secondsUntilPrayer = Math.max(0, (upcomingPrayer.at - nowMs) / 1000);
+      rampRadioVolumeTo(0, nowMs, Math.min(transitionSeconds, secondsUntilPrayer));
+      return;
+    }
+  }
+
+  rampRadioVolumeTo(1, nowMs, transitionSeconds);
+}
+
+async function checkRadioSchedule(): Promise<void> {
+  if (radioCheckInProgress) return;
+  radioCheckInProgress = true;
+  try {
+    const now = new Date();
+    const scheduled = activeRadioScheduleEntry(now);
+    if (!scheduled) {
+      if (lastScheduledRadioKey) stopRadioStream(true);
+      lastScheduledRadioKey = "";
+      suppressedRadioScheduleKey = "";
+      return;
+    }
+
+    if (suppressedRadioScheduleKey && suppressedRadioScheduleKey !== scheduled.key) {
+      suppressedRadioScheduleKey = "";
+    }
+    if (suppressedRadioScheduleKey === scheduled.key) {
+      if (radioAudio && !radioAudio.paused) stopRadioStream(false);
+      lastScheduledRadioKey = scheduled.key;
+      return;
+    }
+
+    if (lastScheduledRadioKey !== scheduled.key) {
+      lastScheduledRadioKey = scheduled.key;
+      if (!radioAudio) {
+        radioAudio = new Audio();
+        radioAudio.addEventListener("error", () => {
+          const details = radioAudio?.error?.message;
+          setRadioPlaybackStatus(`Radio stream failed${details ? `: ${details}` : "."}`);
+        });
+      }
+      radioAudio.src = scheduled.entry.station.url;
+      radioAudio.volume = radioVolume;
+      radioAudio.play().then(() => {
+        setRadioPlaybackStatus(`Playing ${scheduled.entry.station.name}`);
+      }).catch((error: unknown) => {
+        setRadioPlaybackStatus(`Could not play ${scheduled.entry.station.name}: ${String(error)}`);
+      });
+    }
+
+    const appAudioActive = await tauri.core.invoke<boolean>("is_audio_active");
+    updateRadioDucking(now, appAudioActive);
+  } catch (error) {
+    setRadioPlaybackStatus(`Could not check radio schedule: ${String(error)}`);
+  } finally {
+    radioCheckInProgress = false;
+  }
 }
 
 function bindEvents(): void {
@@ -1896,6 +2404,9 @@ function bindEvents(): void {
     void refreshRadioCatalog();
   });
   el("radio-stop-btn").addEventListener("click", stopRadioPlayback);
+  el<HTMLInputElement>("radio-fade-out-minutes").addEventListener("change", saveRadioFadeSettings);
+  el<HTMLInputElement>("radio-fade-in-minutes").addEventListener("change", saveRadioFadeSettings);
+  el<HTMLInputElement>("radio-transition-seconds").addEventListener("change", saveRadioFadeSettings);
   el<HTMLSelectElement>("radio-provider-select").addEventListener("change", (event) => {
     void loadRadioProvider((event.currentTarget as HTMLSelectElement).value);
   });
@@ -1996,6 +2507,22 @@ function bindEvents(): void {
     e.preventDefault();
     await tauri.core.invoke("open_external_url", { url: ALADHAN_URL });
   });
+  el("radio-credit-link").addEventListener("click", async (e) => {
+    e.preventDefault();
+    await tauri.core.invoke("open_external_url", { url: RADIO_REPO_URL });
+  });
+  el("quran-credit-link").addEventListener("click", async (e) => {
+    e.preventDefault();
+    await tauri.core.invoke("open_external_url", { url: QURAN_REPO_URL });
+  });
+  el("quran-verse-credit-link").addEventListener("click", async (e) => {
+    e.preventDefault();
+    await tauri.core.invoke("open_external_url", { url: MULTILINGUAL_QURAN_REPO_URL });
+  });
+  el("quran-verse-retry").addEventListener("click", () => {
+    dailyVerseDate = "";
+    void renderDailyVerse();
+  });
 
   // API & Fallback modal
   el("api-settings-btn").addEventListener("click", () => {
@@ -2042,6 +2569,7 @@ async function init(): Promise<void> {
   appState = await tauri.core.invoke<FrontendState>("get_state");
   loadRadioSchedule();
   loadRadioWeekStart();
+  loadRadioFadeSettings();
   await refreshOutputDevices();
   render();
   void loadCurrentCountryLocations();
@@ -2083,7 +2611,14 @@ async function init(): Promise<void> {
     void refreshOutputDevices();
   }, 10_000);
   setInterval(updateCountdown, 1000);
-  setInterval(checkRadioSchedule, 15_000);
+  setInterval(renderDailyVerse, 60_000);
+  void checkRadioSchedule();
+  setInterval(() => {
+    void checkRadioSchedule();
+  }, 1000);
+  setInterval(() => {
+    if (radioVolumeRamp) updateRadioVolume(Date.now());
+  }, 100);
 }
 
 window.addEventListener("DOMContentLoaded", () => {

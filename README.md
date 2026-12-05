@@ -21,7 +21,7 @@ load their capital and states from CountriesNow. Aladhan is used for the UAE
 when no Awqaf API key is configured. A custom prayer-time API can be selected
 as an override; custom endpoints should return a response compatible with the
 supported Awqaf prayer-time format. The UAE government API key stays saved and
-visible when Aladhan is selected. Adhan audio is included in `playlist/`.
+visible when Aladhan is selected. Adhan audio is included in `adhan/`.
 
 Each prayer can use offline audio, YouTube, or a direct HTTP(S) audio link. Stream
 links are saved per prayer and played from memory; if a link cannot be loaded,
@@ -30,9 +30,9 @@ the configured offline fallback is used.
 ## Quran playback
 
 Use the Quran book icon beside the app name to configure automatic recitation after
-the Adhan. Choose Standard 1 or Standard 2, limit recitations by minutes, enter
-per-prayer surah lists such as `1,2,6-9`, or choose surahs individually. Automatic
-playback is opt-in and requires local/offline Adhan audio so playback can continue
+the Adhan. Choose Standard 1, Standard 2, or Custom. In Custom mode, enter per-prayer surah
+lists such as `1,2,6-9` or `all`, and set a playback limit in minutes. A limit of
+`0` plays the selected surahs until they finish. Automatic playback is opt-in and requires local/offline Adhan audio so playback can continue
 when the Adhan finishes.
 Standard patterns display their per-prayer surah selections; editing one converts
 the schedule to a custom pattern. Time-based playback defaults to 15 minutes per
@@ -45,10 +45,24 @@ and cached in the operating system's per-user PrayWithMe data folder under `qura
 The Quran popup shows the source, cache folder, last fetch time, and can refresh
 release metadata.
 
+## Verse of the Day
+
+The app displays one stable, randomly selected Quran verse per local day, including
+the Arabic text and a translation. Bangladesh uses Bangla; Spanish-, French-,
+Indonesian-, Russian-, Turkish-, and Chinese-speaking countries use their
+corresponding translation where available. English is used for all other
+countries, including Arabic-speaking countries. Verse translations are loaded
+from [anisafifi/multilingual-quran](https://github.com/anisafifi/multilingual-quran).
+
 ## Radio
 
 Open the Radio control to browse radio providers and M3U stations from
 [junguler/m3u-radio-music-playlists](https://github.com/junguler/m3u-radio-music-playlists).
+Selecting a provider loads and combines every `.m3u` playlist in its repository folder
+into the searchable station list.
 Drag stations onto the seven-day board to create, move, duplicate, enable, or remove
-playback time slots. Radio schedules are saved locally on the device; the provider
-catalog and station playlists require an internet connection.
+playback time slots. At a slot's time its station plays until the next enabled slot.
+Radio fades out before prayer audio and resumes after Adhan/Quran playback; fade-out
+lead time, resume delay, and transition duration can be adjusted in the Radio window.
+Schedules and fade settings are saved locally; the provider catalog and playlists
+require an internet connection.

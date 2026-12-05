@@ -142,7 +142,7 @@ impl Default for AppSettings {
         for p in PrayerName::all() {
             prayers.insert(p, PrayerAudioConfig::default());
         }
-        let quran_time_minutes = PrayerName::all().into_iter().map(|p| (p, 15)).collect();
+        let quran_time_minutes = PrayerName::all().into_iter().map(|p| (p, 0)).collect();
         let quran_surah_patterns = [
             (PrayerName::Fajr, "36"),
             (PrayerName::Dhuhr, "112-114"),
@@ -215,9 +215,15 @@ fn windows_user_locale() -> Option<String> {
 impl AppSettings {
     /// Ensure every prayer has settings even if an older settings file is loaded.
     pub fn ensure_all_prayers(&mut self) {
+        if matches!(
+            self.quran_mode,
+            QuranPlaybackMode::TimeBased | QuranPlaybackMode::SurahBased
+        ) {
+            self.quran_mode = QuranPlaybackMode::Custom;
+        }
         for p in PrayerName::all() {
             self.prayers.entry(p).or_default();
-            self.quran_time_minutes.entry(p).or_insert(15);
+            self.quran_time_minutes.entry(p).or_insert(0);
             self.quran_surah_patterns
                 .entry(p)
                 .or_insert_with(|| default_surah_pattern(p).to_string());
@@ -464,7 +470,7 @@ mod tests {
         assert!(!settings.quran_enabled);
         assert_eq!(settings.quran_mode, QuranPlaybackMode::Standard1);
         assert_eq!(settings.quran_country_code, "AE");
-        assert_eq!(settings.quran_time_minutes[&PrayerName::Asr], 15);
+        assert_eq!(settings.quran_time_minutes[&PrayerName::Asr], 0);
         assert_eq!(settings.quran_surah_patterns[&PrayerName::Dhuhr], "112-114");
     }
 

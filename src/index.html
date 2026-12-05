@@ -102,17 +102,40 @@
         >i</button>
       </div>
     </footer>
+
+    <section id="quran-verse-card" class="quran-verse-card" aria-labelledby="quran-verse-title">
+      <h2 id="quran-verse-title">Verse of the Day</h2>
+      <p id="quran-verse-status" class="quran-verse-status" role="status" aria-live="polite">Loading verse...</p>
+      <div id="quran-verse-content" class="quran-verse-content hidden">
+        <p id="quran-verse-arabic" class="quran-verse-arabic" lang="ar" dir="rtl"></p>
+        <p id="quran-verse-translation" class="quran-verse-translation"></p>
+        <p id="quran-verse-reference" class="quran-verse-reference"></p>
+      </div>
+      <button id="quran-verse-retry" class="small-btn quran-verse-retry hidden" type="button">Retry</button>
+    </section>
   </div>
 
   <!-- Info / Credits Modal -->
   <div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
-    <div class="modal-card">
+    <div class="modal-card info-modal-card">
       <div class="modal-header">
         <h2 id="info-modal-title">About PrayWithMe</h2>
         <button id="close-info-modal" class="close-btn" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <p id="credit-gift" class="credit-gift">A Gift for the Islamic Brotherhood by x1t9</p>
+        <div class="info-row">
+          <span id="radio-credit-label" class="info-label">Radio Playlist Repository</span>
+          <a id="radio-credit-link" href="#" class="repo-link">https://github.com/junguler/m3u-radio-music-playlists</a>
+        </div>
+        <div class="info-row">
+          <span id="quran-credit-label" class="info-label">Quran Audio Repository</span>
+          <a id="quran-credit-link" href="#" class="repo-link">https://github.com/Mohamedd-Ashraf/quran-surah-reciter-audio</a>
+        </div>
+        <div class="info-row">
+          <span id="quran-verse-credit-label" class="info-label">Verse of the Day Source</span>
+          <a id="quran-verse-credit-link" href="#" class="repo-link">https://github.com/anisafifi/multilingual-quran</a>
+        </div>
         <div class="info-row">
           <span id="data-provider-label" class="info-label">Data Provider</span>
           <span class="info-value">
@@ -239,8 +262,6 @@
         <select id="quran-mode-select" class="text-input">
           <option value="standard1">Standard 1</option>
           <option value="standard2">Standard 2</option>
-          <option value="time_based">Time-based</option>
-          <option value="surah_based">Surah-based</option>
           <option value="custom">Custom</option>
         </select>
       </label>
@@ -270,6 +291,15 @@
         <label class="radio-provider-label" for="radio-week-start-day">Week starts</label>
         <select id="radio-week-start-day" class="radio-week-start-day" aria-label="First day of schedule"></select>
         <span id="radio-source-status" class="radio-source-status" aria-live="polite">Choose a provider to load stations.</span>
+      </div>
+
+      <div class="radio-fade-controls" role="group" aria-label="Radio audio transitions">
+        <label for="radio-fade-out-minutes">Fade out before prayer (min)</label>
+        <input id="radio-fade-out-minutes" type="number" min="0" max="120" step="1" value="2" />
+        <label for="radio-fade-in-minutes">Resume after Adhan/Quran (min)</label>
+        <input id="radio-fade-in-minutes" type="number" min="0" max="120" step="1" value="2" />
+        <label for="radio-transition-seconds">Transition (sec)</label>
+        <input id="radio-transition-seconds" type="number" min="1" max="300" step="1" value="10" />
       </div>
 
       <div class="radio-workspace">

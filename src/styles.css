@@ -217,7 +217,7 @@ html, body {
 .prayers-list {
   position: relative;
   isolation: isolate;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -394,6 +394,54 @@ html, body {
   padding-top: 6px;
 }
 
+.quran-verse-card {
+  flex: 0 1 auto;
+  min-height: 82px;
+  max-height: 150px;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.quran-verse-card h2 {
+  margin-bottom: 5px;
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.quran-verse-status {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.quran-verse-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quran-verse-arabic {
+  font-family: "Segoe UI", "Traditional Arabic", serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.quran-verse-translation {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.quran-verse-reference {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.quran-verse-retry {
+  margin-top: 5px;
+}
+
 .bottom-controls {
   display: flex;
   align-items: center;
@@ -533,6 +581,11 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.info-modal-card {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
 .country-modal-card {
@@ -784,6 +837,35 @@ html, body {
 .radio-provider-row {
   min-height: 34px;
   flex: 0 0 auto;
+}
+
+.radio-fade-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.radio-fade-controls input {
+  width: 52px;
+  padding: 4px 5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  text-align: center;
+}
+
+.radio-fade-controls input:focus {
+  border-color: var(--green-bright);
+  outline: none;
 }
 
 .radio-provider-label {
@@ -1198,6 +1280,14 @@ html, body {
   align-items: center;
   gap: 6px;
   min-height: 28px;
+}
+
+.quran-prayer-row.quran-custom-row {
+  grid-template-columns: 72px minmax(0, 1fr) 58px;
+}
+
+.quran-time-input {
+  text-align: center;
 }
 
 .quran-prayer-name {

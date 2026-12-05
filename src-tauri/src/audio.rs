@@ -88,8 +88,29 @@ pub struct AudioOutputDevice {
 }
 
 const DEFAULT_AUDIO_BASE_URL: &str =
-    "https://raw.githubusercontent.com/x1t9/praywithme/main/playlist";
+    "https://raw.githubusercontent.com/x1t9/praywithme/main/adhan";
 const MAX_STREAM_AUDIO_BYTES: usize = 100 * 1024 * 1024;
+const YOUTUBE_ACTIVITY_SCRIPT: &str = r#"(() => {
+    const startedAt = Date.now();
+    const markEnded = () => {
+        const title = document.title.replace(/\s\[praywithme-(playing|ended)\]$/, "");
+        document.title = `${title} [praywithme-ended]`;
+    };
+    const attach = () => {
+        const video = document.querySelector("video");
+        if (video) {
+            const title = document.title.replace(/\s\[praywithme-(playing|ended)\]$/, "");
+            document.title = `${title} [praywithme-playing]`;
+            video.addEventListener("ended", markEnded, { once: true });
+            video.addEventListener("error", markEnded, { once: true });
+        } else if (Date.now() - startedAt >= 90000) {
+            markEnded();
+        } else {
+            setTimeout(attach, 500);
+        }
+    };
+    attach();
+})();"#;
 
 #[derive(Clone)]
 pub struct AudioManager {
@@ -486,7 +507,7 @@ async fn fetch_stream_audio(raw_url: &str) -> Result<Arc<[u8]>, String> {
     Ok(bytes)
 }
 
-/// Plays configured audio, falling back to the bundled GitHub playlist when offline.
+/// Plays configured audio, falling back to the bundled GitHub Adhan when offline.
 pub async fn play_prayer_audio(
     app: &AppHandle,
     audio: &AudioManager,
@@ -636,7 +657,7 @@ fn quran_tracks(prayer: PrayerName, selection: QuranSelection) -> Vec<QuranTrack
 
 fn quran_tracks_for_settings(
     prayer: PrayerName,
-    config: &PrayerAudioConfig,
+    _config: &PrayerAudioConfig,
     settings: &AppSettings,
 ) -> Result<Vec<QuranTrack>, String> {
     match settings.quran_mode {
@@ -669,11 +690,41 @@ fn quran_tracks_for_settings(
                 .map(String::as_str)
                 .unwrap_or(""),
         ),
-        QuranPlaybackMode::Custom => Ok(quran_tracks(prayer, config.quran_selection)),
+        QuranPlaybackMode::Custom => {
+            let mut tracks = parse_surah_pattern(
+                settings
+                    .quran_surah_patterns
+                    .get(&prayer)
+                    .map(String::as_str)
+                    .unwrap_or(""),
+            )?;
+            let minutes = settings
+                .quran_time_minutes
+                .get(&prayer)
+                .copied()
+                .unwrap_or(0)
+                .clamp(0, 120);
+            if minutes > 0 {
+                let duration = Duration::from_secs(u64::from(minutes) * 60);
+                for track in &mut tracks {
+                    track.max_duration = Some(duration);
+                }
+            }
+            Ok(tracks)
+        }
     }
 }
 
 fn parse_surah_pattern(pattern: &str) -> Result<Vec<QuranTrack>, String> {
+    if pattern.trim().eq_ignore_ascii_case("all") {
+        return Ok((1..=114)
+            .map(|surah| QuranTrack {
+                surah,
+                ayah_range: None,
+                max_duration: None,
+            })
+            .collect());
+    }
     let mut tracks = Vec::new();
     for item in pattern
         .split(',')
@@ -1149,6 +1200,26 @@ mod tests {
     }
 
     #[test]
+    fn custom_mode_supports_all_surahs_and_zero_minute_unlimited_playback() {
+        let mut settings = AppSettings::default();
+        settings.quran_mode = QuranPlaybackMode::Custom;
+        settings
+            .quran_surah_patterns
+            .insert(PrayerName::Fajr, "all".to_string());
+        settings
+            .quran_time_minutes
+            .insert(PrayerName::Fajr, 0);
+        let tracks =
+            quran_tracks_for_settings(PrayerName::Fajr, &PrayerAudioConfig::default(), &settings)
+                .unwrap();
+
+        assert_eq!(tracks.len(), 114);
+        assert_eq!(tracks[0].surah, 1);
+        assert_eq!(tracks[113].surah, 114);
+        assert_eq!(tracks[0].max_duration, None);
+    }
+
+    #[test]
     fn second_standard_uses_alternate_recommendations_and_time_based_caps_playback() {
         let mut settings = AppSettings::default();
         let config = PrayerAudioConfig::default();
@@ -1255,11 +1326,11 @@ fn curl_program() -> &'static str {
 
 fn default_audio_bytes(file_name: &str) -> &'static [u8] {
     match file_name {
-        "fajr.mp3" => include_bytes!("../../playlist/fajr.mp3"),
+        "fajr.mp3" => include_bytes!("../../adhan/fajr.mp3"),
         "dhuhr-asr-maghrib-isha.mp3" => {
-            include_bytes!("../../playlist/dhuhr-asr-maghrib-isha.mp3")
+            include_bytes!("../../adhan/dhuhr-asr-maghrib-isha.mp3")
         }
-        _ => unreachable!("only the two built-in playlist names are requested"),
+        _ => unreachable!("only the two built-in Adhan names are requested"),
     }
 }
 
@@ -1379,6 +1450,13 @@ fn open_youtube_player(app: &AppHandle, url: &str, prayer: PrayerName) -> Result
         .title(&title)
         .inner_size(460.0, 300.0)
         .center()
+        .on_page_load(|window, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if let Err(error) = window.eval(YOUTUBE_ACTIVITY_SCRIPT) {
+                    eprintln!("Could not monitor YouTube Adhan playback: {error}");
+                }
+            }
+        })
         .build()
     {
         Ok(_) => Ok(()),

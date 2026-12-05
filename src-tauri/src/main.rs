@@ -54,6 +54,20 @@ fn get_state(state: State<'_, AppState>) -> Result<FrontendState, String> {
 }
 
 #[tauri::command]
+fn is_audio_active(app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    if state.audio.is_playing_local() {
+        return Ok(true);
+    }
+    let Some(window) = app.get_webview_window(audio::ADHAN_PLAYER_LABEL) else {
+        return Ok(false);
+    };
+    let title = window
+        .title()
+        .map_err(|error| format!("Could not read Adhan player status: {error}"))?;
+    Ok(!title.contains("[praywithme-ended]"))
+}
+
+#[tauri::command]
 async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -353,6 +367,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
+            is_audio_active,
             update_settings,
             list_country_areas,
             list_output_devices,
