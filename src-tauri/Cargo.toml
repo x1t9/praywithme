@@ -1,6 +1,6 @@
 [package]
 name = "praywithme"
-version = "0.2.1"
+version = "0.3.0"
 description = "Lightweight cross-platform UAE prayer times and Adhan desktop application"
 authors = ["x1t9"]
 edition = "2021"

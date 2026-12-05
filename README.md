@@ -29,7 +29,7 @@ the configured offline fallback is used.
 
 ## Quran playback
 
-Use the Quran book icon beside the app name to configure automatic recitation after
+Use the Quran book icon or the app name beside it to configure automatic recitation after
 the Adhan. Choose Standard 1, Standard 2, or Custom. In Custom mode, enter per-prayer surah
 lists such as `1,2,6-9` or `all`, and set a playback limit in minutes. A limit of
 `0` plays the selected surahs until they finish. Automatic playback is opt-in and requires local/offline Adhan audio so playback can continue
@@ -53,6 +53,8 @@ Indonesian-, Russian-, Turkish-, and Chinese-speaking countries use their
 corresponding translation where available. English is used for all other
 countries, including Arabic-speaking countries. Verse translations are loaded
 from [anisafifi/multilingual-quran](https://github.com/anisafifi/multilingual-quran).
+Use the quote button beside the audio output selector to show or hide the verse card;
+it is hidden by default.
 
 ## Radio
 
@@ -61,8 +63,10 @@ Open the Radio control to browse radio providers and M3U stations from
 Selecting a provider loads and combines every `.m3u` playlist in its repository folder
 into the searchable station list.
 Drag stations onto the seven-day board to create, move, duplicate, enable, or remove
-playback time slots. At a slot's time its station plays until the next enabled slot.
+playback time slots. Set a start and end time for each slot; radio plays only during
+enabled slots and stops when no slot is active. The week starts on Monday by default.
 Radio fades out before prayer audio and resumes after Adhan/Quran playback; fade-out
-lead time, resume delay, and transition duration can be adjusted in the Radio window.
+lead time, resume delay, and fading transition duration can be adjusted in the Radio
+window. The fading transition defaults to 3 seconds.
 Schedules and fade settings are saved locally; the provider catalog and playlists
 require an internet connection.

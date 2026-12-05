@@ -78,12 +78,28 @@ html, body {
 
 .brand-title {
   max-width: 150px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-title:hover {
+  filter: brightness(1.1);
+}
+
+.brand-title:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .top-actions {
@@ -146,6 +162,18 @@ html, body {
 .icon-btn.muted {
   color: var(--danger);
   border-color: rgba(217, 83, 79, 0.5);
+}
+
+.icon-btn.active {
+  color: var(--green-bright);
+  border-color: var(--green-bright);
+}
+
+.quote-toggle {
+  flex: 0 0 26px;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  line-height: 1;
 }
 
 /* Countdown Card */
@@ -234,6 +262,26 @@ html, body {
   background: url("quran.png") center / min(80%, 280px) auto no-repeat;
   opacity: 0.5;
   pointer-events: none;
+}
+
+.prayers-list.is-prayer-audio-playing::before {
+  animation: prayer-list-coin-flip 2s ease-in-out infinite;
+}
+
+@keyframes prayer-list-coin-flip {
+  0%, 100% {
+    transform: perspective(900px) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(900px) rotateY(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prayers-list.is-prayer-audio-playing::before {
+    animation: none;
+    transform: scaleX(-1);
+  }
 }
 
 .prayers-list::-webkit-scrollbar {

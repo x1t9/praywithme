@@ -14,7 +14,7 @@
         <button id="quran-btn" class="quran-launch-btn" type="button" title="Quran playback settings" aria-label="Quran playback settings">
           <img src="quran.png" width="22" height="22" alt="" aria-hidden="true" />
         </button>
-        <span class="brand-title">PrayWithMe</span>
+        <button id="quran-title-btn" class="brand-title" type="button" title="Quran playback settings" aria-label="Quran playback settings">PrayWithMe</button>
       </div>
 
       <div class="top-actions">
@@ -91,6 +91,9 @@
             <option value="">System default</option>
           </select>
         </label>
+        <button id="quran-verse-toggle-btn" class="icon-btn quote-toggle" type="button" aria-pressed="false" aria-label="Show Verse of the Day" title="Show Verse of the Day">
+          <span aria-hidden="true">❝</span>
+        </button>
       </div>
 
       <div class="info-wrapper">
@@ -103,7 +106,7 @@
       </div>
     </footer>
 
-    <section id="quran-verse-card" class="quran-verse-card" aria-labelledby="quran-verse-title">
+    <section id="quran-verse-card" class="quran-verse-card hidden" aria-labelledby="quran-verse-title" aria-hidden="true">
       <h2 id="quran-verse-title">Verse of the Day</h2>
       <p id="quran-verse-status" class="quran-verse-status" role="status" aria-live="polite">Loading verse...</p>
       <div id="quran-verse-content" class="quran-verse-content hidden">
@@ -159,7 +162,7 @@
           <span id="api-official-label" class="info-label">API Official Link</span>
           <a id="api-official-link" href="#" class="repo-link">https://api.government.ae</a>
         </div>
-        <div id="app-version" class="app-version">PrayWithMe v0.2</div>
+        <div id="app-version" class="app-version">PrayWithMe v0.3.0</div>
       </div>
     </div>
   </div>
@@ -298,8 +301,8 @@
         <input id="radio-fade-out-minutes" type="number" min="0" max="120" step="1" value="2" />
         <label for="radio-fade-in-minutes">Resume after Adhan/Quran (min)</label>
         <input id="radio-fade-in-minutes" type="number" min="0" max="120" step="1" value="2" />
-        <label for="radio-transition-seconds">Transition (sec)</label>
-        <input id="radio-transition-seconds" type="number" min="1" max="300" step="1" value="10" />
+        <label for="radio-transition-seconds">Fading transition (sec)</label>
+        <input id="radio-transition-seconds" type="number" min="1" max="300" step="1" value="3" />
       </div>
 
       <div class="radio-workspace">
