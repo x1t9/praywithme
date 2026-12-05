@@ -97,6 +97,10 @@
       </div>
 
       <div class="info-wrapper">
+        <div id="update-notice" class="update-notice hidden" role="status">
+          <button id="update-notice-link" class="update-notice-link" type="button">New Update Available</button>
+          <button id="update-notice-close" class="update-notice-close" type="button" aria-label="Close">×</button>
+        </div>
         <button
           id="info-btn"
           class="info-btn"
@@ -162,7 +166,7 @@
           <span id="api-official-label" class="info-label">API Official Link</span>
           <a id="api-official-link" href="#" class="repo-link">https://api.government.ae</a>
         </div>
-        <div id="app-version" class="app-version">PrayWithMe v0.3.1</div>
+        <div id="app-version" class="app-version">PrayWithMe v0.4.0</div>
       </div>
     </div>
   </div>
@@ -313,7 +317,7 @@
           </div>
           <div class="radio-station-table">
             <div class="radio-station-table-head">
-              <span>Channel</span><span>ID</span><span>Genre / medium</span>
+              <span>Channel</span><span>ID</span><span>Preview</span><span>Genre / medium</span>
             </div>
             <div id="radio-station-rows" class="radio-station-rows"></div>
           </div>
@@ -326,6 +330,7 @@
             <span id="radio-schedule-status" aria-live="polite">Drop stations into a day to create time slots.</span>
           </div>
           <div id="radio-week-board" class="radio-week-board" aria-label="Seven day radio schedule"></div>
+          <datalist id="radio-time-options"></datalist>
         </section>
       </div>
     </section>

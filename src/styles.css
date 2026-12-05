@@ -265,15 +265,24 @@ html, body {
 }
 
 .prayers-list.is-prayer-audio-playing::before {
-  animation: prayer-list-coin-flip 2s ease-in-out infinite;
+  animation: prayer-list-coin-flip 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes prayer-list-coin-flip {
-  0%, 100% {
-    transform: perspective(900px) rotateY(0deg);
+  0% {
+    transform: perspective(900px) rotateY(0deg) scaleX(1);
+  }
+  25% {
+    transform: perspective(900px) rotateY(90deg) scaleX(0.04);
   }
   50% {
-    transform: perspective(900px) rotateY(180deg);
+    transform: perspective(900px) rotateY(180deg) scaleX(1);
+  }
+  75% {
+    transform: perspective(900px) rotateY(270deg) scaleX(0.04);
+  }
+  100% {
+    transform: perspective(900px) rotateY(360deg) scaleX(1);
   }
 }
 
@@ -557,6 +566,61 @@ html, body {
   display: inline-flex;
 }
 
+.update-notice {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+  padding: 6px;
+  background: #08100d;
+  border: 1px solid var(--green-bright);
+  border-radius: 7px;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+}
+
+.update-notice[hidden],
+.update-notice.hidden {
+  display: none;
+}
+
+.update-notice-link,
+.update-notice-close {
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.update-notice-link {
+  flex: 1;
+  padding: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.update-notice-link:hover {
+  color: var(--green-bright);
+}
+
+.update-notice-close {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.update-notice-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
 .info-btn {
   width: 20px;
   height: 20px;
@@ -573,6 +637,18 @@ html, body {
   align-items: center;
   justify-content: center;
   transition: all 0.15s;
+}
+
+.info-btn.has-update::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  border: 1px solid var(--bg);
+  border-radius: 50%;
 }
 
 .info-btn:hover {
@@ -1015,7 +1091,7 @@ html, body {
 .radio-station-table-head,
 .radio-station-row {
   display: grid;
-  grid-template-columns: minmax(88px, 1fr) 66px minmax(72px, 0.9fr);
+  grid-template-columns: minmax(75px, 1fr) 56px 27px minmax(68px, 0.9fr);
   align-items: center;
   gap: 6px;
 }
@@ -1078,6 +1154,28 @@ html, body {
   font-size: 9px;
 }
 
+.radio-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.radio-preview-btn:hover,
+.radio-preview-btn.is-playing {
+  color: var(--green-bright);
+  border-color: var(--green-bright);
+}
+
 .radio-drag-hint {
   padding-top: 6px;
   color: var(--muted);
@@ -1100,7 +1198,7 @@ html, body {
 
 .radio-week-board {
   display: grid;
-  grid-template-columns: repeat(7, minmax(118px, 1fr));
+  grid-template-columns: repeat(7, minmax(190px, 1fr));
   align-items: start;
   gap: 7px;
   flex: 1;
@@ -1133,6 +1231,16 @@ html, body {
   gap: 4px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.radio-day-column.is-selected .radio-day-header {
+  color: var(--green-bright);
+}
+
+.radio-day-header:focus-visible {
+  outline: 1px solid var(--green-bright);
+  outline-offset: 2px;
 }
 
 .radio-day-header strong {
@@ -1161,8 +1269,17 @@ html, body {
   cursor: grab;
 }
 
+.radio-schedule-card:active {
+  cursor: grabbing;
+}
+
 .radio-schedule-card.is-disabled {
   opacity: 0.55;
+}
+
+.radio-schedule-card.is-drop-target {
+  border-color: var(--green-bright);
+  background: #10251b;
 }
 
 .radio-schedule-name,
@@ -1181,26 +1298,55 @@ html, body {
   font-size: 9px;
 }
 
-.radio-schedule-controls {
+.radio-schedule-time-row,
+.radio-schedule-action-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
-.radio-schedule-controls input[type="checkbox"] {
-  margin: 0 1px;
-  accent-color: var(--green-bright);
+.radio-schedule-time-row {
+  width: 100%;
 }
 
-.radio-schedule-controls input[type="time"] {
+.radio-time-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
   min-width: 0;
   flex: 1;
-  padding: 3px;
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.radio-schedule-time-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 4px;
   font-size: 9px;
+}
+
+.radio-schedule-action-row {
+  justify-content: flex-start;
+}
+
+.radio-enabled-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.radio-enabled-toggle input[type="checkbox"] {
+  margin: 0 1px;
+  accent-color: var(--green-bright);
 }
 
 .radio-card-action {

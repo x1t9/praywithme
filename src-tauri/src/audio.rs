@@ -1009,8 +1009,8 @@ pub async fn refresh_quran_source(app: &AppHandle) -> Result<(), String> {
 
 fn quran_cache_directory(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
-        .app_local_data_dir()
-        .map(|path| path.join("quran"))
+        .home_dir()
+        .map(|path| path.join(".praywithme"))
         .map_err(|e| format!("Failed to resolve Quran audio folder: {e}"))
 }
 

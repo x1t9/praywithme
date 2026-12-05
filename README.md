@@ -41,7 +41,9 @@ switching playback modes.
 
 Surah MP3s are downloaded on first use from the
 [Quran surah-reciter release](https://github.com/Mohamedd-Ashraf/quran-surah-reciter-audio/releases/tag/surah-reciter-ar.mahermuaiqly)
-and cached in the operating system's per-user PrayWithMe data folder under `quran`.
+and cached on demand in the `.praywithme` folder in the user's home directory.
+Only the selected recitations and any timing metadata needed for those recitations
+are downloaded; release refresh checks metadata without downloading audio files.
 The Quran popup shows the source, cache folder, last fetch time, and can refresh
 release metadata.
 
@@ -63,11 +65,18 @@ Open the Radio control to browse radio providers and M3U stations from
 Selecting a provider loads and combines every `.m3u` playlist in its repository folder
 into the searchable station list.
 Drag stations onto the seven-day board to create time slots. If dragging is unavailable,
-select a station and click a day to schedule it. Slots can then be moved, duplicated,
-enabled, or removed. Set a start and end time for each slot; radio plays only during
+select a station and click a day to schedule it. Select a day header and double-click
+a station to add it to that day. Schedule slots can be reordered within or moved
+between days by dragging their names; they can also be duplicated, enabled, or removed.
+Set start and end times with typeable 12-hour AM/PM fields; radio plays only during
 enabled slots and stops when no slot is active. The week starts on Monday by default.
+Use the speaker button beside a station ID to preview a live station.
 Radio fades out before prayer audio and resumes after Adhan/Quran playback; fade-out
 lead time, resume delay, and fading transition duration can be adjusted in the Radio
 window. The fading transition defaults to 3 seconds.
 Schedules and fade settings are saved locally; the provider catalog and playlists
 require an internet connection.
+
+The app checks GitHub Releases at startup and shows a dismissible update notice
+beside the information button when a newer stable release is available. Dismissal
+is remembered for the rest of the local day.

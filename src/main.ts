@@ -95,6 +95,13 @@ interface RadioFadeSettings {
   transitionSeconds: number;
 }
 
+interface GitHubRelease {
+  tag_name: string;
+  html_url: string;
+  draft: boolean;
+  prerelease: boolean;
+}
+
 interface RadioVolumeRamp {
   from: number;
   to: number;
@@ -201,6 +208,10 @@ const QURAN_REPO_URL = "https://github.com/Mohamedd-Ashraf/quran-surah-reciter-a
 const MULTILINGUAL_QURAN_REPO_URL = "https://github.com/anisafifi/multilingual-quran";
 const MULTILINGUAL_QURAN_RAW_URL =
   "https://raw.githubusercontent.com/anisafifi/multilingual-quran/main/quran_";
+const CURRENT_APP_VERSION = "0.4.0";
+const RELEASES_API_URL = "https://api.github.com/repos/x1t9/praywithme/releases/latest";
+const RELEASES_PAGE_URL = "https://github.com/x1t9/praywithme/releases";
+const UPDATE_NOTICE_DISMISSED_KEY = "praywithme.update-notice-dismissed-date";
 const RADIO_API_URL = "https://api.github.com/repos/junguler/m3u-radio-music-playlists";
 const RADIO_STORAGE_KEY = "praywithme.radio.schedule.v1";
 const RADIO_WEEK_START_KEY = "praywithme.radio.week-start.v1";
@@ -254,6 +265,7 @@ const TEXT = {
     custom: "Custom",
     autoStart: "Auto-start",
     about: "About PrayWithMe",
+    updateAvailable: "New Update Available",
     gift: "A Gift for the Islamic Brotherhood by x1t9",
     dataProvider: "Data Provider",
     aladhanReference: "Prayer Time Reference",
@@ -359,6 +371,7 @@ const TEXT = {
     custom: "مخصص",
     autoStart: "التشغيل عند بدء النظام",
     about: "حول PrayWithMe",
+    updateAvailable: "يتوفر تحديث جديد",
     gift: "هدية للأخوّة الإسلامية من x1t9",
     dataProvider: "مزود البيانات",
     aladhanReference: "مرجع مواقيت الصلاة",
@@ -468,11 +481,14 @@ let dailyVerseDate = "";
 let radioProviders: RadioProvider[] = [];
 let radioStations: RadioStation[] = [];
 let selectedRadioStation: RadioStation | null = null;
+let selectedRadioDate = localDateKey(new Date());
 let radioDragPayload: RadioDragPayload | null = null;
 let radioSchedule: Record<string, RadioScheduleEntry[]> = {};
 let radioWeekStartDate = "";
 let selectedRadioProvider = "";
 let radioAudio: HTMLAudioElement | null = null;
+let manualRadioStationUrl: string | null = null;
+let availableReleaseUrl: string | null = null;
 let radioProviderRequest = 0;
 let lastScheduledRadioKey = "";
 let suppressedRadioScheduleKey = "";
@@ -532,6 +548,8 @@ function applyLanguage(): void {
   el("mute-btn").setAttribute("title", copy.mute);
   el("sync-btn").setAttribute("title", copy.sync);
   el("api-settings-btn").setAttribute("title", copy.apiSettings);
+  el("update-notice-link").textContent = copy.updateAvailable;
+  el("update-notice-close").setAttribute("aria-label", copy.close);
   document.querySelectorAll<HTMLElement>(".control-group:not(.output-control)").forEach((label) => {
     label.title = copy.reminderTitle;
   });
@@ -1818,6 +1836,12 @@ function renderRadioStations(): void {
         `Selected ${station.name}. Click a day to schedule it, or drag it to a day.`;
     };
     row.addEventListener("click", selectStation);
+    row.addEventListener("dblclick", (event) => {
+      if (event.target instanceof Element && event.target.closest("button")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      addRadioStationToDay(station, selectedRadioDate);
+    });
     row.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
@@ -1840,11 +1864,87 @@ function renderRadioStations(): void {
     const id = document.createElement("span");
     id.className = "radio-station-id";
     id.textContent = station.id;
+    const preview = document.createElement("button");
+    preview.type = "button";
+    preview.className = "radio-preview-btn";
+    preview.dataset.stationUrl = station.url;
+    preview.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void toggleRadioPreview(station);
+    });
     const detail = document.createElement("span");
     detail.className = "radio-station-detail";
     detail.textContent = [station.genre, station.medium].filter(Boolean).join(" · ") || "—";
-    row.append(name, id, detail);
+    row.append(name, id, preview, detail);
     rows.append(row);
+  }
+  updateRadioPreviewButtons();
+}
+
+function updateRadioPreviewButtons(): void {
+  const isPlaying = (url: string) =>
+    manualRadioStationUrl === url && radioAudio !== null && !radioAudio.paused;
+  document.querySelectorAll<HTMLButtonElement>(".radio-preview-btn").forEach((button) => {
+    const playing = isPlaying(button.dataset.stationUrl ?? "");
+    button.textContent = playing ? "⏸" : "🔊";
+    button.classList.toggle("is-playing", playing);
+    button.title = playing ? "Pause live station" : "Play live station";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(playing));
+  });
+}
+
+function ensureRadioAudio(): HTMLAudioElement {
+  if (!radioAudio) {
+    radioAudio = new Audio();
+    radioAudio.addEventListener("error", () => {
+      const details = radioAudio?.error?.message;
+      if (manualRadioStationUrl) {
+        manualRadioStationUrl = null;
+        lastScheduledRadioKey = "";
+        updateRadioPreviewButtons();
+        setRadioPlaybackStatus(`Radio preview failed${details ? `: ${details}` : "."}`);
+        void checkRadioSchedule();
+      } else {
+        setRadioPlaybackStatus(`Radio stream failed${details ? `: ${details}` : "."}`);
+      }
+    });
+  }
+  return radioAudio;
+}
+
+async function toggleRadioPreview(station: RadioStation): Promise<void> {
+  const player = ensureRadioAudio();
+  if (manualRadioStationUrl === station.url && !player.paused) {
+    player.pause();
+    manualRadioStationUrl = null;
+    lastScheduledRadioKey = "";
+    updateRadioPreviewButtons();
+    setRadioPlaybackStatus(`Paused ${station.name}`);
+    await checkRadioSchedule();
+    return;
+  }
+
+  manualRadioStationUrl = station.url;
+  suppressedRadioScheduleKey = "";
+  lastScheduledRadioKey = "";
+  player.src = station.url;
+  player.volume = Math.min(1, Math.max(0, radioVolume));
+  updateRadioPreviewButtons();
+  try {
+    await player.play();
+    if (manualRadioStationUrl === station.url) {
+      updateRadioPreviewButtons();
+      setRadioPlaybackStatus(`Playing ${station.name}`);
+    }
+  } catch (error) {
+    if (manualRadioStationUrl !== station.url) return;
+    manualRadioStationUrl = null;
+    lastScheduledRadioKey = "";
+    updateRadioPreviewButtons();
+    setRadioPlaybackStatus(`Could not play ${station.name}: ${String(error)}`);
+    await checkRadioSchedule();
   }
 }
 
@@ -1853,6 +1953,89 @@ function localDateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function parseReleaseVersion(value: string): number[] | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(value);
+  return match ? match.slice(1, 4).map(Number) : null;
+}
+
+function isNewerRelease(latestTag: string, currentVersion: string): boolean {
+  const latest = parseReleaseVersion(latestTag);
+  const current = parseReleaseVersion(currentVersion);
+  if (!latest || !current) return false;
+  for (let index = 0; index < latest.length; index += 1) {
+    if (latest[index] !== current[index]) return latest[index] > current[index];
+  }
+  return false;
+}
+
+function showUpdateNotice(releaseUrl: string): void {
+  availableReleaseUrl = releaseUrl;
+  el("update-notice-link").textContent = text().updateAvailable;
+  el("update-notice-close").setAttribute("aria-label", text().close);
+  el("update-notice").classList.remove("hidden");
+  el("info-btn").classList.add("has-update");
+}
+
+function dismissUpdateNotice(): void {
+  try {
+    localStorage.setItem(UPDATE_NOTICE_DISMISSED_KEY, localDateKey(new Date()));
+  } catch (error) {
+    setStatus(`Could not save update notice dismissal: ${String(error)}`);
+  }
+  availableReleaseUrl = null;
+  el("update-notice").classList.add("hidden");
+  el("info-btn").classList.remove("has-update");
+}
+
+async function checkForUpdates(): Promise<void> {
+  let dismissedDate: string | null = null;
+  try {
+    dismissedDate = localStorage.getItem(UPDATE_NOTICE_DISMISSED_KEY);
+  } catch (error) {
+    setStatus(`Could not read update notice preference: ${String(error)}`);
+  }
+  if (dismissedDate === localDateKey(new Date())) return;
+
+  try {
+    const response = await fetch(RELEASES_API_URL, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
+    const value: unknown = await response.json();
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error("GitHub returned an invalid release response.");
+    }
+    const release = value as Record<string, unknown>;
+    if (
+      typeof release.tag_name !== "string"
+      || typeof release.html_url !== "string"
+      || typeof release.draft !== "boolean"
+      || typeof release.prerelease !== "boolean"
+    ) {
+      throw new Error("GitHub release response is missing required fields.");
+    }
+    const latest: GitHubRelease = {
+      tag_name: release.tag_name,
+      html_url: release.html_url,
+      draft: release.draft,
+      prerelease: release.prerelease,
+    };
+    const releaseUrl = new URL(latest.html_url);
+    if (
+      !latest.draft
+      && !latest.prerelease
+      && isNewerRelease(latest.tag_name, CURRENT_APP_VERSION)
+      && releaseUrl.protocol === "https:"
+      && releaseUrl.hostname === "github.com"
+      && releaseUrl.pathname.startsWith("/x1t9/praywithme/releases/")
+    ) {
+      showUpdateNotice(releaseUrl.href);
+    }
+  } catch (error) {
+    setStatus(`Could not check for updates: ${String(error)}`);
+  }
 }
 
 function dateFromKey(value: string): Date | null {
@@ -1945,6 +2128,50 @@ function clockTimeMinutes(value: string): number | null {
   return hours * 60 + minutes;
 }
 
+function formatRadioTime12Hour(value: string): string {
+  const minutes = clockTimeMinutes(value);
+  if (minutes === null) return value;
+  const hours = Math.floor(minutes / 60);
+  const hour12 = hours % 12 || 12;
+  return `${hour12}:${String(minutes % 60).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+}
+
+function parseRadioTime12Hour(value: string): string | null {
+  const match = /^(1[0-2]|0?[1-9]):([0-5]\d)\s*(AM|PM)$/i.exec(value.trim());
+  if (!match) return null;
+  let hours = Number(match[1]) % 12;
+  if (match[3].toUpperCase() === "PM") hours += 12;
+  return `${String(hours).padStart(2, "0")}:${match[2]}`;
+}
+
+function renderRadioTimeOptions(): void {
+  const options = el<HTMLDataListElement>("radio-time-options");
+  if (options.options.length > 0) return;
+  for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
+    const option = document.createElement("option");
+    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    option.value = formatRadioTime12Hour(time);
+    options.append(option);
+  }
+}
+
+function saveRadioScheduleTime(
+  entry: RadioScheduleEntry,
+  field: "startTime" | "endTime",
+  input: HTMLInputElement,
+): void {
+  const parsed = parseRadioTime12Hour(input.value);
+  const otherTime = field === "startTime" ? entry.endTime : entry.startTime;
+  if (parsed === null || parsed === otherTime) {
+    el("radio-schedule-status").textContent = "Start and end times must be valid and different.";
+    input.value = formatRadioTime12Hour(entry[field]);
+    return;
+  }
+  entry[field] = parsed;
+  input.value = formatRadioTime12Hour(parsed);
+  saveRadioSchedule();
+}
+
 function addMinutesToClockTime(value: string, minutes: number): string | null {
   const currentMinutes = clockTimeMinutes(value);
   if (currentMinutes === null) return null;
@@ -2011,25 +2238,55 @@ function addRadioStationToDay(station: RadioStation, dateKey: string): void {
   radioSchedule[dateKey] ??= [];
   radioSchedule[dateKey].push(newRadioScheduleEntry(station));
   selectedRadioStation = null;
+  selectedRadioDate = dateKey;
   saveRadioSchedule();
   renderRadioStations();
+  renderRadioBoard();
+}
+
+function moveRadioScheduleEntry(
+  sourceDate: string,
+  entryId: string,
+  targetDate: string,
+  targetEntryId: string | null,
+): void {
+  const sourceEntries = radioSchedule[sourceDate] ?? [];
+  const sourceIndex = sourceEntries.findIndex((entry) => entry.id === entryId);
+  if (sourceIndex < 0 || targetEntryId === entryId) return;
+  const [moving] = sourceEntries.splice(sourceIndex, 1);
+  const targetEntries = radioSchedule[targetDate] ?? [];
+  const targetIndex = targetEntryId
+    ? targetEntries.findIndex((entry) => entry.id === targetEntryId)
+    : targetEntries.length;
+  targetEntries.splice(targetIndex < 0 ? targetEntries.length : targetIndex, 0, moving);
+  radioSchedule[targetDate] = targetEntries;
+  selectedRadioDate = targetDate;
+  saveRadioSchedule();
   renderRadioBoard();
 }
 
 function renderRadioBoard(): void {
   const board = el("radio-week-board");
   board.replaceChildren();
+  renderRadioTimeOptions();
+  const dates = radioWeekDates();
+  if (!dates.some((date) => localDateKey(date) === selectedRadioDate)) {
+    selectedRadioDate = localDateKey(dates[0]);
+  }
   const language = appState?.settings.language === "ar" ? "ar" : "en";
   const dayFormatter = new Intl.DateTimeFormat(language, { weekday: "short" });
   const dateFormatter = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
 
-  for (const date of radioWeekDates()) {
+  for (const date of dates) {
     const dateKey = localDateKey(date);
     const column = document.createElement("section");
     column.className = "radio-day-column";
+    column.classList.toggle("is-selected", dateKey === selectedRadioDate);
     column.addEventListener("dragover", (event) => {
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = radioDragPayload?.type === "schedule" ? "move" : "copy";
+      }
       column.classList.add("is-drop-target");
     });
     column.addEventListener("dragleave", (event) => {
@@ -2049,24 +2306,33 @@ function renderRadioBoard(): void {
       if (payload.type === "station") {
         addRadioStationToDay(payload.station, dateKey);
       } else {
-        const sourceEntries = radioSchedule[payload.sourceDate] ?? [];
-        const movingIndex = sourceEntries.findIndex((entry) => entry.id === payload.entryId);
-        if (movingIndex < 0 || payload.sourceDate === dateKey) return;
-        const [moving] = sourceEntries.splice(movingIndex, 1);
-        radioSchedule[dateKey] ??= [];
-        radioSchedule[dateKey].push(moving);
-        saveRadioSchedule();
-        renderRadioBoard();
+        moveRadioScheduleEntry(payload.sourceDate, payload.entryId, dateKey, null);
       }
     });
     column.addEventListener("click", (event) => {
       if (!selectedRadioStation || !(event.target instanceof Element)) return;
-      if (event.target.closest("button, input, article")) return;
+      if (event.target.closest("button, input, article, .radio-day-header")) return;
       addRadioStationToDay(selectedRadioStation, dateKey);
     });
 
     const header = document.createElement("header");
     header.className = "radio-day-header";
+    header.tabIndex = 0;
+    header.setAttribute("role", "button");
+    header.setAttribute("aria-pressed", String(dateKey === selectedRadioDate));
+    header.setAttribute("aria-label", `Select ${dayFormatter.format(date)} ${dateFormatter.format(date)}`);
+    const selectDate = () => {
+      selectedRadioDate = dateKey;
+      el("radio-schedule-status").textContent =
+        `Selected ${dayFormatter.format(date)} ${dateFormatter.format(date)}. Double-click a station to add it here.`;
+      renderRadioBoard();
+    };
+    header.addEventListener("click", selectDate);
+    header.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      selectDate();
+    });
     const dayName = document.createElement("strong");
     dayName.textContent = dayFormatter.format(date);
     const dateText = document.createElement("span");
@@ -2084,29 +2350,57 @@ function renderRadioBoard(): void {
     for (const entry of entries) {
       const card = document.createElement("article");
       card.className = `radio-schedule-card${entry.enabled ? "" : " is-disabled"}`;
-      const stationName = document.createElement("strong");
-      stationName.className = "radio-schedule-name";
-      stationName.textContent = entry.station.name;
-      stationName.title = "Drag the channel name to move this slot";
-      stationName.draggable = true;
-      stationName.addEventListener("dragstart", (event) => {
+      card.draggable = true;
+      card.addEventListener("dragstart", (event) => {
+        if (event.target instanceof Element && event.target.closest("button, input, label")) {
+          event.preventDefault();
+          return;
+        }
         setRadioDragPayload(event, {
           type: "schedule",
           sourceDate: dateKey,
           entryId: entry.id,
         });
       });
-      stationName.addEventListener("dragend", () => {
+      card.addEventListener("dragend", () => {
         radioDragPayload = null;
       });
+      card.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = radioDragPayload?.type === "schedule" ? "move" : "copy";
+        }
+        card.classList.add("is-drop-target");
+      });
+      card.addEventListener("dragleave", (event) => {
+        if (!card.contains(event.relatedTarget as Node | null)) {
+          card.classList.remove("is-drop-target");
+        }
+      });
+      card.addEventListener("drop", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        card.classList.remove("is-drop-target");
+        const payload = readRadioDragPayload(event);
+        radioDragPayload = null;
+        if (payload?.type === "station") {
+          addRadioStationToDay(payload.station, dateKey);
+        } else if (payload?.type === "schedule") {
+          moveRadioScheduleEntry(payload.sourceDate, payload.entryId, dateKey, entry.id);
+        }
+      });
+      const stationName = document.createElement("strong");
+      stationName.className = "radio-schedule-name";
+      stationName.textContent = entry.station.name;
+      stationName.title = "Drag this card to move or reorder the slot";
 
       const details = document.createElement("span");
       details.className = "radio-schedule-detail";
       details.textContent = [entry.station.genre, entry.station.medium].filter(Boolean).join(" · ")
         || entry.station.id;
 
-      const controls = document.createElement("div");
-      controls.className = "radio-schedule-controls";
+      const timeRow = document.createElement("div");
+      timeRow.className = "radio-schedule-time-row";
       const enabled = document.createElement("input");
       enabled.type = "checkbox";
       enabled.checked = entry.enabled;
@@ -2116,34 +2410,32 @@ function renderRadioBoard(): void {
         saveRadioSchedule();
         renderRadioBoard();
       });
-      const startTime = document.createElement("input");
-      startTime.type = "time";
-      startTime.value = entry.startTime;
-      startTime.title = "Station start time";
-      startTime.setAttribute("aria-label", `${entry.station.name} start time`);
-      startTime.addEventListener("change", () => {
-        if (clockTimeMinutes(startTime.value) === null || startTime.value === entry.endTime) {
-          el("radio-schedule-status").textContent = "Start and end times must be valid and different.";
-          renderRadioBoard();
-          return;
-        }
-        entry.startTime = startTime.value;
-        saveRadioSchedule();
-      });
-      const endTime = document.createElement("input");
-      endTime.type = "time";
-      endTime.value = entry.endTime;
-      endTime.title = "Station end time";
-      endTime.setAttribute("aria-label", `${entry.station.name} end time`);
-      endTime.addEventListener("change", () => {
-        if (clockTimeMinutes(endTime.value) === null || endTime.value === entry.startTime) {
-          el("radio-schedule-status").textContent = "Start and end times must be valid and different.";
-          renderRadioBoard();
-          return;
-        }
-        entry.endTime = endTime.value;
-        saveRadioSchedule();
-      });
+      const enabledLabel = document.createElement("label");
+      enabledLabel.className = "radio-enabled-toggle";
+      const enabledText = document.createElement("span");
+      enabledText.textContent = "Enabled";
+      enabledLabel.append(enabled, enabledText);
+      const makeTimeField = (labelText: string, field: "startTime" | "endTime"): HTMLLabelElement => {
+        const label = document.createElement("label");
+        label.className = "radio-time-field";
+        const caption = document.createElement("span");
+        caption.textContent = labelText;
+        const input = document.createElement("input");
+        input.className = "radio-schedule-time-input";
+        input.type = "text";
+        input.inputMode = "text";
+        input.autocomplete = "off";
+        input.setAttribute("list", "radio-time-options");
+        input.value = formatRadioTime12Hour(entry[field]);
+        input.title = `Station ${labelText.toLowerCase()} time`;
+        input.setAttribute("aria-label", `${entry.station.name} ${labelText.toLowerCase()} time`);
+        input.addEventListener("change", () => saveRadioScheduleTime(entry, field, input));
+        label.append(caption, input);
+        return label;
+      };
+      timeRow.append(makeTimeField("Start", "startTime"), makeTimeField("End", "endTime"));
+      const actionRow = document.createElement("div");
+      actionRow.className = "radio-schedule-action-row";
       const duplicate = document.createElement("button");
       duplicate.type = "button";
       duplicate.className = "radio-card-action";
@@ -2168,8 +2460,8 @@ function renderRadioBoard(): void {
         saveRadioSchedule();
         renderRadioBoard();
       });
-      controls.append(enabled, startTime, endTime, duplicate, remove);
-      card.append(stationName, details, controls);
+      actionRow.append(enabledLabel, duplicate, remove);
+      card.append(stationName, details, timeRow, actionRow);
       column.append(card);
     }
 
@@ -2383,8 +2675,10 @@ function stopRadioStream(resetDucking: boolean): void {
 }
 
 function stopRadioPlayback(): void {
-  suppressedRadioScheduleKey = lastScheduledRadioKey;
+  suppressedRadioScheduleKey = activeRadioScheduleEntry(new Date())?.key ?? lastScheduledRadioKey;
+  manualRadioStationUrl = null;
   stopRadioStream(false);
+  updateRadioPreviewButtons();
   setRadioPlaybackStatus("Radio playback stopped.");
 }
 
@@ -2492,6 +2786,11 @@ async function checkRadioSchedule(): Promise<void> {
     const now = new Date();
     const appAudioActive = await tauri.core.invoke<boolean>("is_audio_active");
     el("prayers-list").classList.toggle("is-prayer-audio-playing", appAudioActive);
+    if (manualRadioStationUrl) {
+      updateRadioDucking(now, appAudioActive);
+      updateRadioVolume(now.getTime());
+      return;
+    }
     const scheduled = activeRadioScheduleEntry(now);
     if (!scheduled) {
       if (lastScheduledRadioKey || (radioAudio && !radioAudio.paused)) stopRadioStream(true);
@@ -2511,16 +2810,10 @@ async function checkRadioSchedule(): Promise<void> {
 
     if (lastScheduledRadioKey !== scheduled.key) {
       lastScheduledRadioKey = scheduled.key;
-      if (!radioAudio) {
-        radioAudio = new Audio();
-        radioAudio.addEventListener("error", () => {
-          const details = radioAudio?.error?.message;
-          setRadioPlaybackStatus(`Radio stream failed${details ? `: ${details}` : "."}`);
-        });
-      }
-      radioAudio.src = scheduled.entry.station.url;
-      radioAudio.volume = radioVolume;
-      radioAudio.play().then(() => {
+      const player = ensureRadioAudio();
+      player.src = scheduled.entry.station.url;
+      player.volume = radioVolume;
+      player.play().then(() => {
         setRadioPlaybackStatus(`Playing ${scheduled.entry.station.name}`);
       }).catch((error: unknown) => {
         setRadioPlaybackStatus(`Could not play ${scheduled.entry.station.name}: ${String(error)}`);
@@ -2688,6 +2981,16 @@ function bindEvents(): void {
   el("info-btn").addEventListener("click", () => {
     el("info-modal").classList.remove("hidden");
   });
+  el("update-notice-link").addEventListener("click", async () => {
+    const releaseUrl = availableReleaseUrl ?? RELEASES_PAGE_URL;
+    dismissUpdateNotice();
+    try {
+      await tauri.core.invoke("open_external_url", { url: releaseUrl });
+    } catch (error) {
+      setStatus(`Could not open the GitHub release page: ${String(error)}`);
+    }
+  });
+  el("update-notice-close").addEventListener("click", dismissUpdateNotice);
   el("close-info-modal").addEventListener("click", () => {
     el("info-modal").classList.add("hidden");
   });
@@ -2768,6 +3071,7 @@ async function init(): Promise<void> {
   loadRadioFadeSettings();
   await refreshOutputDevices();
   render();
+  void checkForUpdates();
   void loadCurrentCountryLocations();
   renderRadioWeekStartControls();
   renderRadioBoard();
