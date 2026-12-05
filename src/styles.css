@@ -1045,6 +1045,16 @@ html, body {
   background: var(--surface-2);
 }
 
+.radio-station-row.is-selected {
+  background: #10251b;
+  box-shadow: inset 2px 0 var(--green-bright);
+}
+
+.radio-station-row:focus-visible {
+  outline: 1px solid var(--green-bright);
+  outline-offset: -1px;
+}
+
 .radio-station-row:active {
   cursor: grabbing;
 }

@@ -205,7 +205,6 @@ const RADIO_API_URL = "https://api.github.com/repos/junguler/m3u-radio-music-pla
 const RADIO_STORAGE_KEY = "praywithme.radio.schedule.v1";
 const RADIO_WEEK_START_KEY = "praywithme.radio.week-start.v1";
 const RADIO_FADE_SETTINGS_KEY = "praywithme.radio.fade-settings.v1";
-const RADIO_DRAG_DATA_TYPE = "application/x-praywithme-radio";
 const DEFAULT_RADIO_FADE_SETTINGS: RadioFadeSettings = {
   fadeOutMinutes: 2,
   fadeInMinutes: 2,
@@ -468,6 +467,8 @@ let dailyVerseLanguage: QuranTranslationLanguage | null = null;
 let dailyVerseDate = "";
 let radioProviders: RadioProvider[] = [];
 let radioStations: RadioStation[] = [];
+let selectedRadioStation: RadioStation | null = null;
+let radioDragPayload: RadioDragPayload | null = null;
 let radioSchedule: Record<string, RadioScheduleEntry[]> = {};
 let radioWeekStartDate = "";
 let selectedRadioProvider = "";
@@ -1801,12 +1802,36 @@ function renderRadioStations(): void {
     const row = document.createElement("div");
     row.className = "radio-station-row";
     row.draggable = true;
+    row.classList.toggle("is-selected", selectedRadioStation?.url === station.url);
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-pressed", String(selectedRadioStation?.url === station.url));
+    row.tabIndex = 0;
     row.title = station.url;
+    const selectStation = () => {
+      selectedRadioStation = station;
+      rows.querySelectorAll<HTMLElement>(".radio-station-row").forEach((stationRow) => {
+        const selected = stationRow === row;
+        stationRow.classList.toggle("is-selected", selected);
+        stationRow.setAttribute("aria-pressed", String(selected));
+      });
+      el("radio-schedule-status").textContent =
+        `Selected ${station.name}. Click a day to schedule it, or drag it to a day.`;
+    };
+    row.addEventListener("click", selectStation);
+    row.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      selectStation();
+    });
     row.addEventListener("dragstart", (event) => {
+      selectStation();
       setRadioDragPayload(event, {
         type: "station",
         station,
       });
+    });
+    row.addEventListener("dragend", () => {
+      radioDragPayload = null;
     });
 
     const name = document.createElement("span");
@@ -1928,10 +1953,10 @@ function addMinutesToClockTime(value: string, minutes: number): string | null {
 }
 
 function setRadioDragPayload(event: DragEvent, payload: RadioDragPayload): void {
+  radioDragPayload = payload;
   const transfer = event.dataTransfer;
   if (!transfer) return;
   const value = JSON.stringify(payload);
-  transfer.setData(RADIO_DRAG_DATA_TYPE, value);
   transfer.setData("text/plain", value);
   transfer.effectAllowed = payload.type === "station" ? "copy" : "move";
 }
@@ -1948,9 +1973,10 @@ function isRadioStation(value: unknown): value is RadioStation {
 
 function readRadioDragPayload(event: DragEvent): RadioDragPayload | null {
   const transfer = event.dataTransfer;
-  if (!transfer) return null;
-  const raw = transfer.getData(RADIO_DRAG_DATA_TYPE) || transfer.getData("text/plain");
-  if (!raw) return null;
+  const raw = transfer
+    ? transfer.getData("text/plain")
+    : "";
+  if (!raw) return radioDragPayload;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
@@ -1967,7 +1993,7 @@ function readRadioDragPayload(event: DragEvent): RadioDragPayload | null {
       station,
     };
   } catch {
-    return null;
+    return radioDragPayload;
   }
 }
 
@@ -1979,6 +2005,15 @@ function newRadioScheduleEntry(station: RadioStation): RadioScheduleEntry {
     endTime: "09:00",
     enabled: true,
   };
+}
+
+function addRadioStationToDay(station: RadioStation, dateKey: string): void {
+  radioSchedule[dateKey] ??= [];
+  radioSchedule[dateKey].push(newRadioScheduleEntry(station));
+  selectedRadioStation = null;
+  saveRadioSchedule();
+  renderRadioStations();
+  renderRadioBoard();
 }
 
 function renderRadioBoard(): void {
@@ -2006,13 +2041,13 @@ function renderRadioBoard(): void {
       event.preventDefault();
       column.classList.remove("is-drop-target");
       const payload = readRadioDragPayload(event);
+      radioDragPayload = null;
       if (!payload) {
         el("radio-schedule-status").textContent = "Drop a station or scheduled slot onto a day.";
         return;
       }
       if (payload.type === "station") {
-        radioSchedule[dateKey] ??= [];
-        radioSchedule[dateKey].push(newRadioScheduleEntry(payload.station));
+        addRadioStationToDay(payload.station, dateKey);
       } else {
         const sourceEntries = radioSchedule[payload.sourceDate] ?? [];
         const movingIndex = sourceEntries.findIndex((entry) => entry.id === payload.entryId);
@@ -2020,9 +2055,14 @@ function renderRadioBoard(): void {
         const [moving] = sourceEntries.splice(movingIndex, 1);
         radioSchedule[dateKey] ??= [];
         radioSchedule[dateKey].push(moving);
+        saveRadioSchedule();
+        renderRadioBoard();
       }
-      saveRadioSchedule();
-      renderRadioBoard();
+    });
+    column.addEventListener("click", (event) => {
+      if (!selectedRadioStation || !(event.target instanceof Element)) return;
+      if (event.target.closest("button, input, article")) return;
+      addRadioStationToDay(selectedRadioStation, dateKey);
     });
 
     const header = document.createElement("header");
@@ -2055,6 +2095,9 @@ function renderRadioBoard(): void {
           sourceDate: dateKey,
           entryId: entry.id,
         });
+      });
+      stationName.addEventListener("dragend", () => {
+        radioDragPayload = null;
       });
 
       const details = document.createElement("span");

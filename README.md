@@ -62,8 +62,9 @@ Open the Radio control to browse radio providers and M3U stations from
 [junguler/m3u-radio-music-playlists](https://github.com/junguler/m3u-radio-music-playlists).
 Selecting a provider loads and combines every `.m3u` playlist in its repository folder
 into the searchable station list.
-Drag stations onto the seven-day board to create, move, duplicate, enable, or remove
-playback time slots. Set a start and end time for each slot; radio plays only during
+Drag stations onto the seven-day board to create time slots. If dragging is unavailable,
+select a station and click a day to schedule it. Slots can then be moved, duplicated,
+enabled, or removed. Set a start and end time for each slot; radio plays only during
 enabled slots and stops when no slot is active. The week starts on Monday by default.
 Radio fades out before prayer audio and resumes after Adhan/Quran playback; fade-out
 lead time, resume delay, and fading transition duration can be adjusted in the Radio
